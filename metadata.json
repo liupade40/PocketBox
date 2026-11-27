@@ -1,0 +1,6 @@
+{
+  "name": "微盒",
+  "description": "纯本地 HTML 小工具管理与沉浸式隔离运行工作台，支持 .html 与 .zip 导入、源码编辑、独立缓存隔离与悬浮调试控制台。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

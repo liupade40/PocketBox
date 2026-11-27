@@ -1,0 +1,69 @@
+<resources>
+    <string name="app_name">微盒</string>
+    <string name="app_subtitle">PocketBox · 本地 HTML 工具台</string>
+
+    <!-- Workbench -->
+    <string name="search_placeholder">搜索工具名称、标签或备注…</string>
+    <string name="fab_import_tool">导入工具</string>
+    <string name="filter_all">全部</string>
+    <string name="filter_pinned">置顶</string>
+    <string name="section_pinned">置顶常用</string>
+    <string name="section_all_tools">全部工具</string>
+    <string name="tool_count_format">%1$d 个工具</string>
+    <string name="empty_tools_title">这里还没有匹配的小工具</string>
+    <string name="empty_tools_subtitle">导入任意 .html 文件或 .zip 网页工具包，即可像原生小程序一样离线隔离运行。</string>
+    <string name="action_reset_filter">清除筛选条件</string>
+
+    <!-- Sort & Theme -->
+    <string name="sort_recent">最近使用</string>
+    <string name="sort_created">最新添加</string>
+    <string name="sort_name">按名称</string>
+    <string name="theme_system">跟随系统</string>
+    <string name="theme_light">浅色模式</string>
+    <string name="theme_dark">深色模式</string>
+
+    <!-- Tool Actions -->
+    <string name="action_pin">置顶</string>
+    <string name="action_unpin">取消置顶</string>
+    <string name="action_edit_source">查看与编辑源码</string>
+    <string name="action_update_package">更新文件包</string>
+    <string name="action_edit_meta">编辑信息与标签</string>
+    <string name="action_export_share">分享导出</string>
+    <string name="action_export_save">另存到手机</string>
+    <string name="action_clear_storage">清除独立缓存</string>
+    <string name="action_delete">删除工具</string>
+
+    <!-- Import & Creation -->
+    <string name="sheet_add_title">添加 HTML 小工具</string>
+    <string name="sheet_import_file_title">导入本地 .html 或 .zip 文件</string>
+    <string name="sheet_import_file_desc">通过系统文件选择器安全导入，无需存储权限</string>
+    <string name="sheet_create_code_title">新建或粘贴 HTML 代码</string>
+    <string name="sheet_create_code_desc">从剪贴板一键生成，或从空白模板开始编写</string>
+    <string name="sheet_share_tip_title">支持其他 App 直接导入</string>
+    <string name="sheet_share_tip_desc">在微信或文件管理器中点击 .html / .zip，选择“用微盒打开”或“分享到微盒”即可收纳</string>
+
+    <!-- Runner & Console -->
+    <string name="runner_back">返回</string>
+    <string name="runner_reload">刷新</string>
+    <string name="runner_console">Console</string>
+    <string name="runner_source">源码</string>
+    <string name="runner_export">导出</string>
+    <string name="runner_more">更多</string>
+    <string name="runner_immersive">沉浸全屏</string>
+    <string name="runner_offline_only">纯离线隔离</string>
+    <string name="runner_cors_proxy">原生跨域代理</string>
+    <string name="runner_desktop_mode">桌面视口</string>
+    <string name="console_title">Console 控制台</string>
+    <string name="console_eval_hint">输入 JS 表达式回车执行…</string>
+    <string name="console_empty">暂无控制台日志输出</string>
+
+    <!-- Editor -->
+    <string name="editor_save">保存</string>
+    <string name="editor_save_run">保存并运行</string>
+    <string name="editor_find_hint">查找代码关键词…</string>
+    <string name="editor_unsaved_title">有未保存的修改</string>
+    <string name="editor_unsaved_body">是否先保存当前源码修改再离开？</string>
+    <string name="action_discard">放弃修改</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_confirm">确认</string>
+</resources>

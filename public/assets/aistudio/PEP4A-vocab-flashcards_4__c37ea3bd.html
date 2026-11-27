@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>人教版PEP四年级上册 · 单词闪卡</title>
+<style>
+  :root{
+    --green-900:#123b2c;
+    --green-800:#1b4d3a;
+    --green-700:#226148;
+    --green-600:#2c7a58;
+    --green-100:#e6f1ea;
+    --green-050:#f3f8f4;
+    --ink:#1e2b25;
+    --muted:#6b7d73;
+    --white:#ffffff;
+    --red:#e74c3c;
+    --shadow:0 18px 45px rgba(18,59,44,.18);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{
+    font-family:"PingFang SC","Microsoft YaHei",-apple-system,BlinkMacSystemFont,sans-serif;
+    background:linear-gradient(160deg,#eef5ef 0%,#dfece3 100%);
+    min-height:100vh;color:var(--ink);padding:28px 18px 60px;
+  }
+  .wrap{max-width:920px;margin:0 auto;}
+  header{text-align:center;margin-bottom:22px;}
+  header h1{font-size:30px;color:var(--green-900);letter-spacing:1px;}
+  header p{color:var(--muted);font-size:14px;margin-top:8px;}
+
+  /* 单元标签 */
+  .tabs{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-bottom:18px;}
+  .tab{
+    border:2px solid var(--green-700);background:var(--white);color:var(--green-800);
+    padding:9px 18px;border-radius:30px;font-size:15px;font-weight:600;cursor:pointer;
+    transition:.2s;
+  }
+  .tab:hover{background:var(--green-100);}
+  .tab.active{background:var(--green-800);color:#fff;border-color:var(--green-800);}
+
+  /* 进度条 */
+  .progress-box{margin:0 auto 18px;max-width:560px;}
+  .progress-label{display:flex;justify-content:space-between;font-size:13px;color:var(--green-800);font-weight:600;margin-bottom:6px;}
+  .progress-track{height:12px;background:#d3e3d8;border-radius:10px;overflow:hidden;}
+  .progress-fill{height:100%;width:0;background:linear-gradient(90deg,var(--green-600),var(--green-800));border-radius:10px;transition:width .35s;}
+
+  /* 卡片（单面展示，无翻转） */
+  .card-stage{margin:0 auto;max-width:600px;}
+  .card{
+    position:relative;width:100%;height:480px;
+  }
+  .face{
+    position:absolute;inset:0;
+    border-radius:24px;box-shadow:var(--shadow);background:var(--white);
+    border:3px solid var(--green-700);padding:26px 30px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+  }
+  .face-front{background:linear-gradient(160deg,#ffffff 0%,var(--green-050) 100%);cursor:pointer;}
+  .card-hint{font-size:12px;color:var(--muted);margin-top:10px;user-select:none;}
+
+  .badge{
+    position:absolute;top:16px;left:18px;background:var(--green-100);color:var(--green-800);
+    font-size:12px;font-weight:700;padding:5px 12px;border-radius:20px;
+  }
+  .repeat-badge{
+    position:absolute;top:16px;right:64px;background:#f39c12;color:#fff;
+    font-size:12px;font-weight:700;padding:5px 12px;border-radius:20px;
+  }
+  .fav-btn{
+    position:absolute;top:12px;right:16px;width:42px;height:42px;border:none;background:transparent;
+    font-size:30px;line-height:1;cursor:pointer;color:#c9d6cd;transition:.2s;z-index:5;
+  }
+  .fav-btn.on{color:var(--red);transform:scale(1.12);}
+  .speak-btn{
+    position:absolute;bottom:18px;right:20px;width:46px;height:46px;border-radius:50%;
+    border:2px solid var(--green-600);background:var(--green-100);color:var(--green-800);
+    font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.2s;
+  }
+  .speak-btn:hover{background:var(--green-600);color:#fff;}
+  .speak-btn.playing{animation:pulse .6s infinite;}
+  @keyframes pulse{50%{transform:scale(1.12);background:var(--green-600);color:#fff;}}
+
+  .word-parts{font-size:48px;font-weight:800;line-height:1.2;text-align:center;max-width:90%;word-break:break-word;}
+  .word-parts .seg{padding:0 1px;}
+  .word-parts .sp{display:inline-block;width:.3em;}
+  .ipa{font-size:20px;color:var(--green-600);margin-top:12px;letter-spacing:.5px;}
+  .front-cn{font-size:21px;font-weight:700;color:var(--green-800);margin-top:14px;text-align:center;max-width:92%;}
+  .front-ex{
+    margin-top:16px;width:92%;background:var(--green-100);border-radius:14px;padding:13px 16px;
+    font-size:17px;line-height:1.55;color:var(--ink);text-align:center;
+  }
+  .front-ex .ex-cn{display:block;font-size:15px;color:var(--muted);margin-top:6px;}
+  .sentence-speak{
+    margin-top:8px;border:2px solid var(--green-600);background:#fff;color:var(--green-800);
+    border-radius:20px;padding:6px 14px;font-size:14px;font-weight:600;cursor:pointer;transition:.2s;
+  }
+  .sentence-speak:hover{background:var(--green-600);color:#fff;}
+  .tip{font-size:12px;color:var(--muted);margin-top:16px;}
+
+  /* 拼写练习层 */
+  .spell-layer{
+    position:absolute;inset:0;z-index:4;border-radius:24px;
+    background:linear-gradient(160deg,#ffffff 0%,var(--green-050) 100%);
+    border:3px solid var(--green-700);box-shadow:var(--shadow);
+    display:none;flex-direction:column;align-items:center;justify-content:center;padding:22px 26px;
+  }
+  .card.spelling .spell-layer{display:flex;}
+  .spell-hint-cn{font-size:30px;font-weight:800;color:var(--green-900);text-align:center;max-width:92%;}
+  .spell-hint-ipa{font-size:19px;color:var(--green-600);margin-top:8px;letter-spacing:.5px;}
+  .spell-input{
+    width:88%;margin-top:20px;padding:13px 16px;font-size:26px;font-weight:700;text-align:center;
+    letter-spacing:2px;border:3px solid var(--green-600);border-radius:14px;outline:none;
+    color:var(--green-900);background:#fff;font-family:inherit;transition:.2s;
+  }
+  .spell-input:focus{border-color:var(--green-800);box-shadow:0 0 0 5px var(--green-100);}
+  .spell-input.wrong{border-color:var(--red);box-shadow:0 0 0 5px #fdecea;animation:shake .4s;}
+  @keyframes shake{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+  .spell-feedback{min-height:24px;margin-top:12px;font-size:16px;font-weight:700;}
+  .spell-feedback.ok{color:#27ae60;}
+  .spell-feedback.no{color:var(--red);}
+  .spell-answer{margin-top:4px;font-size:24px;font-weight:800;line-height:1.3;text-align:center;max-width:92%;}
+  .spell-actions{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap;justify-content:center;}
+  .spell-actions .btn{padding:10px 18px;font-size:15px;}
+  .spell-tip{font-size:12px;color:var(--muted);margin-top:12px;}
+  /* 看单词拼写模式：单词大而醒目 */
+  .spell-layer.word-hint .spell-hint-cn{font-size:34px;letter-spacing:1px;word-break:break-word;}
+
+  /* 自动朗读开关 */
+  .auto-speak-row{display:flex;justify-content:center;margin-top:14px;}
+  .auto-speak-toggle{display:inline-flex;align-items:center;gap:9px;cursor:pointer;font-size:14px;color:var(--green-800);font-weight:600;user-select:none;}
+  .auto-speak-toggle input{display:none;}
+  .auto-speak-track{
+    width:42px;height:24px;background:#c7d6cc;border-radius:20px;position:relative;transition:.2s;flex-shrink:0;
+  }
+  .auto-speak-track::after{
+    content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.2);
+  }
+  .auto-speak-toggle input:checked + .auto-speak-track{background:var(--green-600);}
+  .auto-speak-toggle input:checked + .auto-speak-track::after{transform:translateX(18px);}
+
+  /* 控制按钮 */
+  .controls{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin:24px 0 10px;}
+  .btn{
+    border:none;border-radius:12px;padding:13px 24px;font-size:16px;font-weight:600;
+    cursor:pointer;transition:.2s;box-shadow:0 4px 12px rgba(18,59,44,.12);
+  }
+  .btn-primary{background:var(--green-800);color:#fff;}
+  .btn-primary:hover{background:var(--green-900);transform:translateY(-2px);}
+  .btn-ghost{background:var(--white);color:var(--green-800);border:2px solid var(--green-700);}
+  .btn-ghost:hover{background:var(--green-100);transform:translateY(-2px);}
+  .btn-remember{background:#27ae60;color:#fff;}
+  .btn-forget{background:#e67e22;color:#fff;}
+  .btn-remember:hover,.btn-forget:hover{transform:translateY(-2px);}
+  .back-actions{display:flex;gap:14px;justify-content:center;margin:14px 0 10px;}
+
+  /* 弹窗 */
+  .modal-mask{
+    position:fixed;inset:0;background:rgba(10,30,20,.55);display:none;
+    align-items:center;justify-content:center;z-index:50;padding:20px;
+  }
+  .modal-mask.show{display:flex;}
+  .modal{
+    background:#fff;border-radius:22px;max-width:560px;width:100%;max-height:78vh;overflow:hidden;
+    box-shadow:0 24px 60px rgba(0,0,0,.3);display:flex;flex-direction:column;
+  }
+  .modal-head{
+    background:var(--green-800);color:#fff;padding:20px 24px;display:flex;
+    justify-content:space-between;align-items:center;
+  }
+  .modal-head h2{font-size:21px;}
+  .modal-close{background:none;border:none;color:#fff;font-size:28px;cursor:pointer;line-height:1;}
+  .modal-body{padding:18px 24px;overflow-y:auto;}
+  .fav-item{
+    display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid #edf2ee;
+  }
+  .fav-item:last-child{border-bottom:none;}
+  .fav-word{font-size:19px;font-weight:700;color:var(--green-900);flex:1;}
+  .fav-word small{display:block;font-size:13px;color:var(--muted);font-weight:400;margin-top:3px;}
+  .fav-speak{border:none;background:var(--green-100);color:var(--green-800);border-radius:8px;
+    width:34px;height:34px;font-size:16px;cursor:pointer;flex-shrink:0;}
+  .fav-remove{border:none;background:#fdecea;color:var(--red);border-radius:8px;
+    padding:7px 12px;font-size:13px;cursor:pointer;flex-shrink:0;}
+  .empty{text-align:center;color:var(--muted);padding:40px 0;font-size:15px;}
+  .modal-foot{padding:16px 24px;border-top:1px solid #edf2ee;display:flex;justify-content:flex-end;gap:12px;}
+
+  .done-box{text-align:center;padding:36px 28px;}
+  .done-box h2{color:var(--green-800);font-size:26px;margin-bottom:12px;}
+  .done-box p{color:var(--muted);font-size:15px;margin-bottom:24px;}
+  .done-box .btn{margin:0 8px;}
+
+  @media(max-width:600px){
+    .card{height:460px;}
+    .word-parts{font-size:36px;}
+    .front-cn{font-size:18px;}
+    .front-ex{font-size:15px;padding:10px 12px;}
+    .front-ex .ex-cn{font-size:13px;}
+    header h1{font-size:23px;}
+    .face{padding:22px 18px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🌿 人教版 PEP 四年级上册 · 单词闪卡</h1>
+    <p>按自然拼读分段记忆 · ✏️拼写练习打字 · 收藏生词 · 记住了就移出本轮</p>
+  </header>
+
+  <div class="tabs" id="tabs"></div>
+
+  <div class="progress-box">
+    <div class="progress-label"><span id="progressText">本单元已记住 0 / 0</span><span id="unitCount"></span></div>
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+  </div>
+
+  <div class="card-stage">
+    <div class="card" id="card">
+      <!-- 正面 -->
+      <div class="face face-front">
+        <span class="badge" id="frontBadge">Unit 1 · p.4</span>
+        <span class="repeat-badge" id="repeatBadge" style="display:none">第1次出现</span>
+        <button class="fav-btn" id="favBtn" title="收藏到生词本">♡</button>
+        <div class="word-parts" id="wordParts"></div>
+        <div class="ipa" id="ipa"></div>
+        <div class="front-cn" id="frontCn"></div>
+        <div class="front-ex" id="frontEx">
+          <span id="frontExEn"></span>
+          <span class="ex-cn" id="frontExCn"></span>
+        </div>
+        <button class="sentence-speak" id="sentenceSpeakBtn" title="朗读句子（英文+中文）">🔊 朗读句子</button>
+        <div class="card-hint">点卡片空白处换下一个 👉</div>
+        <button class="speak-btn" id="speakBtn" title="朗读单词">🔊</button>
+      </div>
+      <!-- 拼写练习层 -->
+      <div class="spell-layer" id="spellLayer">
+        <span class="badge" id="spellBadge">✏️ 拼写练习</span>
+        <button class="fav-btn" id="spellFavBtn" title="收藏到生词本">♡</button>
+        <div class="spell-hint-cn" id="spellHintCn"></div>
+        <div class="spell-hint-ipa" id="spellHintIpa"></div>
+        <input class="spell-input" id="spellInput" type="text" placeholder="在这里输入英文单词" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <div class="spell-feedback" id="spellFeedback"></div>
+        <div class="spell-answer" id="spellAnswer"></div>
+        <div class="spell-actions">
+          <button class="btn btn-primary" id="checkSpellBtn">✅ 检查拼写</button>
+          <button class="btn btn-ghost" id="showSpellAnswerBtn">👀 看答案</button>
+          <button class="btn btn-ghost" id="spellSpeakBtn">🔊 听发音</button>
+          <button class="btn btn-ghost" id="spellExitBtn">📖 返回卡片</button>
+        </div>
+        <div class="spell-tip" id="spellTip">按回车键也能检查 · 看中文和音标拼出单词</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls" id="frontControls">
+    <button class="btn btn-ghost" id="dictationBtn">✏️ 默写练习（看中文）</button>
+    <button class="btn btn-ghost" id="spellWordBtn">👀 看词拼写（照着写）</button>
+    <button class="btn btn-ghost" id="nextBtn">🎲 随机下一个</button>
+    <button class="btn btn-ghost" id="openFavBtn">📖 查看生词本</button>
+  </div>
+  <div class="auto-speak-row">
+    <label class="auto-speak-toggle">
+      <input type="checkbox" id="autoSpeakChk" checked>
+      <span class="auto-speak-track"></span>
+      <span>🔊 出现单词时自动朗读</span>
+    </label>
+  </div>
+  <div class="back-actions" id="backActions">
+    <button class="btn btn-forget" id="forgetBtn">😵 没记住</button>
+    <button class="btn btn-remember" id="rememberBtn">😄 记住了</button>
+  </div>
+</div>
+
+<!-- 生词本弹窗 -->
+<div class="modal-mask" id="favModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>📖 我的生词本（<span id="favCount">0</span>）</h2>
+      <button class="modal-close" id="closeFav">×</button>
+    </div>
+    <div class="modal-body" id="favList"></div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" id="clearFav">清空生词本</button>
+      <button class="btn btn-primary" id="doneFav">完成</button>
+    </div>
+  </div>
+</div>
+
+<!-- 全部记住弹窗 -->
+<div class="modal-mask" id="doneModal">
+  <div class="modal" style="max-width:440px">
+    <div class="done-box">
+      <h2>🎉 太棒了！</h2>
+      <p id="doneText">本单元单词全部记住啦！</p>
+      <button class="btn btn-primary" id="againBtn">🔁 再刷一轮</button>
+      <button class="btn btn-ghost" id="closeDone">休息一下</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============ 词库：110 词，全部来自课本附录词汇表 ============
+   字段：u单元, w单词, p音标, c中文, e英文例句, t例句中文, s自然拼读拆分(|分段, 空格为独立段), pg页码
+*/
+const WORDS = [
+  // ---------- Unit 1 (19) ----------
+  {u:1,w:"PE",p:"/ˌpiːˈiː/",c:"体育（课）",e:"I have PE on Monday.",t:"我星期一有体育课。",s:"P|E",pg:4},
+  {u:1,w:"job",p:"/dʒɒb/",c:"工作；职业",e:"My father has a good job.",t:"我爸爸有一份好工作。",s:"j|o|b",pg:4},
+  {u:1,w:"doctor",p:"/ˈdɒktə(r)/",c:"医生",e:"My mother is a doctor.",t:"我妈妈是一名医生。",s:"doc|tor",pg:4},
+  {u:1,w:"farmer",p:"/ˈfɑːmə(r)/",c:"农场主；农民",e:"The farmer is busy.",t:"这位农民很忙。",s:"farm|er",pg:5},
+  {u:1,w:"nurse",p:"/nɜːs/",c:"护士",e:"She is a kind nurse.",t:"她是一位友善的护士。",s:"n|ur|se",pg:5},
+  {u:1,w:"office worker",p:"/ˈɒfɪs ˈwɜːkə(r)/",c:"公司职员",e:"My uncle is an office worker.",t:"我叔叔是一名公司职员。",s:"of|fice| |work|er",pg:5},
+  {u:1,w:"factory worker",p:"/ˈfæktri ˈwɜːkə(r)/",c:"工厂工人",e:"He is a factory worker.",t:"他是一名工厂工人。",s:"fac|to|ry| |work|er",pg:5},
+  {u:1,w:"busy",p:"/ˈbɪzi/",c:"忙碌的",e:"Dad is busy today.",t:"爸爸今天很忙。",s:"bu|sy",pg:7},
+  {u:1,w:"tired",p:"/ˈtaɪəd/",c:"疲倦的",e:"I am tired after school.",t:"放学后我很疲倦。",s:"ti|red",pg:7},
+  {u:1,w:"chore",p:"/tʃɔː(r)/",c:"家庭杂务",e:"I do chores at home.",t:"我在家做家务。",s:"ch|ore",pg:7},
+  {u:1,w:"cook",p:"/kʊk/",c:"烹饪；煮",e:"I can cook dinner.",t:"我会做晚饭。",s:"c|oo|k",pg:7},
+  {u:1,w:"clean",p:"/kliːn/",c:"打扫；干净的",e:"Let's clean the room.",t:"让我们打扫房间吧。",s:"cl|ea|n",pg:7},
+  {u:1,w:"room",p:"/ruːm/",c:"房间",e:"This is my room.",t:"这是我的房间。",s:"r|oo|m",pg:7},
+  {u:1,w:"look after",p:"/lʊk ˈɑːftə(r)/",c:"照顾",e:"I look after my sister.",t:"我照顾我的妹妹。",s:"l|oo|k| |af|ter",pg:8},
+  {u:1,w:"sweep",p:"/swiːp/",c:"扫",e:"I sweep the floor.",t:"我扫地。",s:"sw|ee|p",pg:8},
+  {u:1,w:"floor",p:"/flɔː(r)/",c:"地板；地面",e:"The floor is clean.",t:"地板很干净。",s:"fl|oo|r",pg:8},
+  {u:1,w:"together",p:"/təˈɡeðə(r)/",c:"在一起；共同",e:"We work together.",t:"我们一起工作。",s:"to|ge|ther",pg:8},
+  {u:1,w:"people",p:"/ˈpiːpl/",c:"人；人们",e:"Many people are here.",t:"很多人在这里。",s:"peo|ple",pg:9},
+  {u:1,w:"child",p:"/tʃaɪld/",c:"儿童；小孩（复数children）",e:"The child is happy.",t:"这个孩子很开心。",s:"ch|i|ld",pg:9},
+
+  // ---------- Unit 2 (13) ----------
+  {u:2,w:"his",p:"/hɪz/",c:"他的",e:"This is his book.",t:"这是他的书。",s:"h|i|s",pg:16},
+  {u:2,w:"strong",p:"/strɒŋ/",c:"强壮的",e:"My brother is strong.",t:"我哥哥很强壮。",s:"str|o|ng",pg:16},
+  {u:2,w:"hair",p:"/heə(r)/",c:"头发",e:"She has long hair.",t:"她有长头发。",s:"h|ai|r",pg:16},
+  {u:2,w:"kind",p:"/kaɪnd/",c:"友好的",e:"My friend is kind.",t:"我的朋友很友好。",s:"k|i|nd",pg:16},
+  {u:2,w:"quiet",p:"/ˈkwaɪət/",c:"文静的",e:"The girl is quiet.",t:"这个女孩很文静。",s:"qu|i|et",pg:17},
+  {u:2,w:"best",p:"/best/",c:"最好的",e:"He is my best friend.",t:"他是我最好的朋友。",s:"b|e|st",pg:19},
+  {u:2,w:"read",p:"/riːd/",c:"阅读",e:"I read books every day.",t:"我每天读书。",s:"r|ea|d",pg:20},
+  {u:2,w:"Chinese",p:"/ˌtʃaɪˈniːz/",c:"中文；中国人；中国的",e:"I like Chinese class.",t:"我喜欢语文课。",s:"Chi|nese",pg:20},
+  {u:2,w:"play",p:"/pleɪ/",c:"玩耍",e:"We play football.",t:"我们踢足球。",s:"pl|ay",pg:20},
+  {u:2,w:"game",p:"/ɡeɪm/",c:"游戏",e:"Let's play a game.",t:"我们来玩游戏吧。",s:"g|a|me",pg:20},
+  {u:2,w:"football",p:"/ˈfʊtbɔːl/",c:"足球运动",e:"He likes football.",t:"他喜欢足球。",s:"foot|ball",pg:20},
+  {u:2,w:"basketball",p:"/ˈbɑːskɪtbɔːl/",c:"篮球运动",e:"I play basketball.",t:"我打篮球。",s:"bas|ket|ball",pg:21},
+  {u:2,w:"always",p:"/ˈɔːlweɪz/",c:"总是",e:"He is always happy.",t:"他总是很开心。",s:"al|ways",pg:21},
+
+  // ---------- Unit 3 (18) ----------
+  {u:3,w:"afternoon",p:"/ˌɑːftəˈnuːn/",c:"下午",e:"Good afternoon!",t:"下午好！",s:"af|ter|noon",pg:28},
+  {u:3,w:"there",p:"/ðeə(r)/",c:"（表示存在或发生）；在那里",e:"There is a park.",t:"那里有一个公园。",s:"th|ere",pg:28},
+  {u:3,w:"playground",p:"/ˈpleɪɡraʊnd/",c:"游乐场；操场",e:"We play on the playground.",t:"我们在操场上玩。",s:"play|ground",pg:28},
+  {u:3,w:"park",p:"/pɑːk/",c:"公园",e:"The park is big.",t:"这个公园很大。",s:"p|ar|k",pg:28},
+  {u:3,w:"over",p:"/ˈəʊvə(r)/",c:"在……的远端（或对面）",e:"The shop is over there.",t:"商店在那边。",s:"o|ver",pg:28},
+  {u:3,w:"hospital",p:"/ˈhɒspɪtl/",c:"医院",e:"The hospital is near.",t:"医院在附近。",s:"hos|pi|tal",pg:29},
+  {u:3,w:"shop",p:"/ʃɒp/",c:"商店",e:"I go to the shop.",t:"我去商店。",s:"sh|o|p",pg:29},
+  {u:3,w:"toilet",p:"/ˈtɔɪlət/",c:"厕所；卫生间",e:"Where is the toilet?",t:"厕所在哪里？",s:"toi|let",pg:29},
+  {u:3,w:"bus stop",p:"/bʌs stɒp/",c:"公共汽车站",e:"Wait at the bus stop.",t:"在公交车站等。",s:"b|u|s| |st|o|p",pg:29},
+  {u:3,w:"library",p:"/ˈlaɪbrəri/",c:"图书馆",e:"I read in the library.",t:"我在图书馆读书。",s:"li|bra|ry",pg:29},
+  {u:3,w:"sport",p:"/spɔːt/",c:"体育运动",e:"I like sport.",t:"我喜欢运动。",s:"sp|o|rt",pg:31},
+  {u:3,w:"walk",p:"/wɔːk/",c:"散步；行走",e:"Let's walk to school.",t:"我们走路去学校吧。",s:"w|al|k",pg:32},
+  {u:3,w:"community",p:"/kəˈmjuːnəti/",c:"社区",e:"This is my community.",t:"这是我的社区。",s:"com|mu|ni|ty",pg:32},
+  {u:3,w:"favourite",p:"/ˈfeɪvərɪt/",c:"最喜欢的",e:"Blue is my favourite colour.",t:"蓝色是我最喜欢的颜色。",s:"fa|vou|rite",pg:33},
+  {u:3,w:"place",p:"/pleɪs/",c:"地方；场所",e:"This is a nice place.",t:"这是个好地方。",s:"pl|a|ce",pg:33},
+  {u:3,w:"photo",p:"/ˈfəʊtəʊ/",c:"照片",e:"Look at my photo.",t:"看我的照片。",s:"pho|to",pg:33},
+  {u:3,w:"story",p:"/ˈstɔːri/",c:"故事",e:"I like this story.",t:"我喜欢这个故事。",s:"sto|ry",pg:33},
+  {u:3,w:"buy",p:"/baɪ/",c:"购买",e:"I want to buy a book.",t:"我想买一本书。",s:"b|uy",pg:33},
+
+  // ---------- Unit 4 (15) ----------
+  {u:4,w:"firefighter",p:"/ˈfaɪəfaɪtə(r)/",c:"消防队员",e:"He is a firefighter.",t:"他是一名消防员。",s:"fire|fight|er",pg:40},
+  {u:4,w:"why",p:"/waɪ/",c:"为什么",e:"Why are you sad?",t:"你为什么难过？",s:"wh|y",pg:40},
+  {u:4,w:"driver",p:"/ˈdraɪvə(r)/",c:"司机",e:"My dad is a driver.",t:"我爸爸是司机。",s:"dri|ver",pg:40},
+  {u:4,w:"important",p:"/ɪmˈpɔːtnt/",c:"重要的",e:"This is important.",t:"这很重要。",s:"im|por|tant",pg:40},
+  {u:4,w:"cleaner",p:"/ˈkliːnə(r)/",c:"清洁工",e:"She is a cleaner.",t:"她是一名清洁工。",s:"clean|er",pg:41},
+  {u:4,w:"cook",p:"/kʊk/",c:"厨师",e:"He is a cook.",t:"他是一名厨师。",s:"c|oo|k",pg:41},
+  {u:4,w:"delivery worker",p:"/dɪˈlɪvəri ˈwɜːkə(r)/",c:"快递员",e:"My brother is a delivery worker.",t:"我哥哥是快递员。",s:"de|li|very| |work|er",pg:41},
+  {u:4,w:"police officer",p:"/pəˈliːs ˈɒfɪsə(r)/",c:"警察；警员",e:"The police officer is helpful.",t:"这位警察很乐于助人。",s:"po|lice| |of|fi|cer",pg:41},
+  {u:4,w:"a lot of",p:"/ə lɒt əv/",c:"大量；许多",e:"I have a lot of books.",t:"我有很多书。",s:"a| |l|o|t| |of",pg:43},
+  {u:4,w:"now",p:"/naʊ/",c:"现在",e:"I am busy now.",t:"我现在很忙。",s:"n|ow",pg:43},
+  {u:4,w:"make the bed",p:"/meɪk ðə bed/",c:"铺床",e:"I make the bed every day.",t:"我每天铺床。",s:"m|a|ke| |the| |b|e|d",pg:43},
+  {u:4,w:"old",p:"/əʊld/",c:"过去的；年纪大的；老的",e:"My grandpa is old.",t:"我爷爷年纪大了。",s:"o|ld",pg:43},
+  {u:4,w:"tell",p:"/tel/",c:"讲述；告诉",e:"Tell me a story.",t:"给我讲个故事。",s:"t|e|ll",pg:43},
+  {u:4,w:"everyone",p:"/ˈevriwʌn/",c:"每人",e:"Everyone is here.",t:"每个人都到了。",s:"eve|ry|one",pg:43},
+  {u:4,w:"Ms",p:"/mɪz/",c:"女士（用于女子姓氏前，不指明婚否）",e:"Ms Chen is my teacher.",t:"陈老师是我的老师。",s:"Ms",pg:45},
+
+  // ---------- Unit 5 (24) ----------
+  {u:5,w:"speak",p:"/spiːk/",c:"说话；发言",e:"I can speak English.",t:"我会说英语。",s:"sp|ea|k",pg:52},
+  {u:5,w:"weather",p:"/ˈweðə(r)/",c:"天气",e:"How is the weather?",t:"天气怎么样？",s:"wea|ther",pg:52},
+  {u:5,w:"sunny",p:"/ˈsʌni/",c:"阳光充足的",e:"It is sunny today.",t:"今天阳光充足。",s:"sun|ny",pg:52},
+  {u:5,w:"hot",p:"/hɒt/",c:"热的",e:"It is hot in summer.",t:"夏天很热。",s:"h|o|t",pg:52},
+  {u:5,w:"bad",p:"/bæd/",c:"令人不快的；坏的",e:"The weather is bad.",t:"天气很糟。",s:"b|a|d",pg:52},
+  {u:5,w:"cold",p:"/kəʊld/",c:"冷的",e:"It is cold today.",t:"今天很冷。",s:"c|o|ld",pg:52},
+  {u:5,w:"windy",p:"/ˈwɪndi/",c:"多风的",e:"It is windy outside.",t:"外面风很大。",s:"win|dy",pg:53},
+  {u:5,w:"cloudy",p:"/ˈklaʊdi/",c:"多云的",e:"It is cloudy today.",t:"今天多云。",s:"cloud|y",pg:53},
+  {u:5,w:"rainy",p:"/ˈreɪni/",c:"阴雨的",e:"It is a rainy day.",t:"这是个雨天。",s:"rain|y",pg:53},
+  {u:5,w:"snowy",p:"/ˈsnəʊi/",c:"多雪的",e:"It is snowy in winter.",t:"冬天多雪。",s:"snow|y",pg:53},
+  {u:5,w:"cool",p:"/kuːl/",c:"凉爽的",e:"It is cool in autumn.",t:"秋天很凉爽。",s:"c|oo|l",pg:53},
+  {u:5,w:"warm",p:"/wɔːm/",c:"温暖的",e:"It is warm in spring.",t:"春天很温暖。",s:"w|ar|m",pg:53},
+  {u:5,w:"tomorrow",p:"/təˈmɒrəʊ/",c:"在明天",e:"See you tomorrow.",t:"明天见。",s:"to|mor|row",pg:53},
+  {u:5,w:"rain",p:"/reɪn/",c:"下雨；雨",e:"The rain is heavy.",t:"雨很大。",s:"r|ai|n",pg:55},
+  {u:5,w:"closed",p:"/kləʊzd/",c:"关闭的",e:"The shop is closed.",t:"商店关门了。",s:"cl|ose|d",pg:55},
+  {u:5,w:"film",p:"/fɪlm/",c:"电影",e:"Let's see a film.",t:"我们看电影吧。",s:"f|i|lm",pg:55},
+  {u:5,w:"idea",p:"/aɪˈdɪə/",c:"想法；主意",e:"Good idea!",t:"好主意！",s:"i|de|a",pg:55},
+  {u:5,w:"fly",p:"/flaɪ/",c:"操纵（飞行器等）；飞",e:"I can fly a kite.",t:"我会放风筝。",s:"fl|y",pg:56},
+  {u:5,w:"kite",p:"/kaɪt/",c:"风筝",e:"The kite is high.",t:"风筝飞得很高。",s:"k|i|te",pg:56},
+  {u:5,w:"snowman",p:"/ˈsnəʊmæn/",c:"雪人",e:"We make a snowman.",t:"我们堆雪人。",s:"snow|man",pg:57},
+  {u:5,w:"fun",p:"/fʌn/",c:"享乐；乐趣",e:"We have fun.",t:"我们玩得开心。",s:"f|u|n",pg:57},
+  {u:5,w:"their",p:"/ðeə(r)/",c:"他们的；她们的；它们的",e:"This is their house.",t:"这是他们的房子。",s:"th|eir",pg:57},
+  {u:5,w:"swim",p:"/swɪm/",c:"游泳",e:"I can swim.",t:"我会游泳。",s:"sw|i|m",pg:57},
+  {u:5,w:"Sydney",p:"/ˈsɪdni/",c:"悉尼",e:"Sydney is in Australia.",t:"悉尼在澳大利亚。",s:"Syd|ney",pg:52},
+
+  // ---------- Unit 6 (21) ----------
+  {u:6,w:"whose",p:"/huːz/",c:"谁的",e:"Whose bag is this?",t:"这是谁的包？",s:"wh|ose",pg:64},
+  {u:6,w:"sweater",p:"/ˈswetə(r)/",c:"毛衣",e:"This is my sweater.",t:"这是我的毛衣。",s:"swea|ter",pg:64},
+  {u:6,w:"sock",p:"/sɒk/",c:"短袜",e:"Where is my sock?",t:"我的袜子在哪里？",s:"s|o|ck",pg:64},
+  {u:6,w:"mine",p:"/maɪn/",c:"我的",e:"This book is mine.",t:"这本书是我的。",s:"m|i|ne",pg:64},
+  {u:6,w:"wear",p:"/weə(r)/",c:"穿；戴",e:"I wear a coat.",t:"我穿着外套。",s:"w|ea|r",pg:64},
+  {u:6,w:"shirt",p:"/ʃɜːt/",c:"衬衫",e:"He has a white shirt.",t:"他有一件白衬衫。",s:"sh|ir|t",pg:64},
+  {u:6,w:"coat",p:"/kəʊt/",c:"大衣；外套",e:"Put on your coat.",t:"穿上你的外套。",s:"c|oa|t",pg:64},
+  {u:6,w:"dress",p:"/dres/",c:"连衣裙",e:"She has a new dress.",t:"她有一条新裙子。",s:"dr|e|ss",pg:65},
+  {u:6,w:"which",p:"/wɪtʃ/",c:"哪一个；哪一些",e:"Which one do you like?",t:"你喜欢哪一个？",s:"wh|i|ch",pg:67},
+  {u:6,w:"season",p:"/ˈsiːzn/",c:"季节",e:"My favourite season is spring.",t:"我最喜欢的季节是春天。",s:"sea|son",pg:67},
+  {u:6,w:"winter",p:"/ˈwɪntə(r)/",c:"冬天",e:"Winter is cold.",t:"冬天很冷。",s:"win|ter",pg:67},
+  {u:6,w:"snow",p:"/snəʊ/",c:"下雪；雪",e:"I like snow.",t:"我喜欢雪。",s:"sn|ow",pg:67},
+  {u:6,w:"get together",p:"/ɡet təˈɡeðə(r)/",c:"聚会",e:"We get together.",t:"我们聚会。",s:"g|e|t| |to|ge|ther",pg:67},
+  {u:6,w:"spring",p:"/sprɪŋ/",c:"春天",e:"Spring is warm.",t:"春天很温暖。",s:"sp|ri|ng",pg:68},
+  {u:6,w:"summer",p:"/ˈsʌmə(r)/",c:"夏天",e:"Summer is hot.",t:"夏天很热。",s:"su|m|mer",pg:68},
+  {u:6,w:"autumn",p:"/ˈɔːtəm/",c:"秋天",e:"Autumn is cool.",t:"秋天很凉爽。",s:"au|tumn",pg:68},
+  {u:6,w:"T-shirt",p:"/ˈtiːʃɜːt/",c:"T恤衫",e:"I like this T-shirt.",t:"我喜欢这件T恤。",s:"T|sh|ir|t",pg:68},
+  {u:6,w:"fall",p:"/fɔːl/",c:"落下",e:"The leaves fall.",t:"树叶落下。",s:"f|a|ll",pg:69},
+  {u:6,w:"leaf",p:"/liːf/",c:"叶（复数leaves）",e:"This is a green leaf.",t:"这是一片绿叶。",s:"l|ea|f",pg:69},
+  {u:6,w:"glove",p:"/ɡlʌv/",c:"手套",e:"I have new gloves.",t:"我有新手套。",s:"gl|o|ve",pg:69},
+  {u:6,w:"then",p:"/ðen/",c:"然后；那时",e:"Then we go home.",t:"然后我们回家。",s:"th|e|n",pg:69}
+];
+
+/* ============ 状态 ============ */
+const SEG_COLORS = ["#1b4d3a","#c0392b","#2980b9","#8e44ad","#d35400","#16a085","#b7950b","#2e86c1"];
+let currentUnit = 1;      // 1-6 或 'all'
+let queue = [];           // 当前轮待显示词的下标队列
+let remembered = new Set(); // 本轮已记住（全局下标）
+let favorites = new Set();  // 生词本（全局下标）
+let appearCount = {};       // 本轮每个词出现次数
+let currentIdx = null;      // 当前卡片词下标
+let spellMode = false;      // 是否处于拼写练习模式
+let spellHintMode = 'cn';   // 拼写提示模式：'cn'=默写(看中文)，'word'=看词拼写(照着写)
+let spellAnswered = false;  // 本题是否已检查拼写（避免自动朗读打断）
+let autoSpeakTimer = null;
+let lastSpokenIdx = null;    // 上一次自动朗读的词，避免翻面/收藏时重复读
+
+const $ = id => document.getElementById(id);
+
+/* ============ 初始化标签 ============ */
+function buildTabs(){
+  const tab = $("tabs");
+  tab.innerHTML = "";
+  [1,2,3,4,5,6,"all"].forEach(u=>{
+    const b=document.createElement("button");
+    b.className="tab"+(u===currentUnit?" active":"");
+    b.textContent = u==="all" ? "全部单词" : "Unit "+u;
+    b.onclick=()=>{ currentUnit=u; startRound(); };
+    tab.appendChild(b);
+  });
+}
+
+/* ============ 取当前范围词下标 ============ */
+function scopeIndices(){
+  const arr=[];
+  WORDS.forEach((w,i)=>{ if(currentUnit==="all"||w.u===currentUnit) arr.push(i); });
+  return arr;
+}
+
+/* ============ 开始/重置一轮 ============ */
+function startRound(){
+  remembered.clear();
+  appearCount={};
+  queue = scopeIndices();
+  // 洗牌
+  for(let i=queue.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [queue[i],queue[j]]=[queue[j],queue[i]]; }
+  queue.forEach(i=>appearCount[i]=1);
+  if(queue.length) currentIdx = queue[0]; else currentIdx=null;
+  clearSpellFeedback();
+  render();
+}
+
+/* ============ 渲染卡片 ============ */
+function render(){
+  if(currentIdx===null || queue.length===0){
+    $("wordParts").textContent="🎉";
+    $("ipa").textContent="本轮已全部记住";
+    $("frontBadge").textContent="完成";
+    $("frontCn").textContent="";
+    $("frontExEn").textContent="";
+    $("frontExCn").textContent="";
+    $("spellHintCn").textContent="🎉 本轮完成";
+    $("spellHintIpa").textContent="";
+    $("spellInput").value="";
+    $("spellAnswer").innerHTML="";
+    $("spellFeedback").textContent="";
+    return;
+  }
+  const w = WORDS[currentIdx];
+  $("frontBadge").textContent = "Unit "+w.u+" · p."+w.pg;
+  $("ipa").textContent = w.p;
+  // 卡片展示中文释义 + 中英文例句
+  $("frontCn").textContent = w.c;
+  $("frontExEn").textContent = w.e;
+  $("frontExCn").textContent = w.t;
+
+  // 彩色拆分
+  const parts = w.s.split("|");
+  $("wordParts").innerHTML = parts.map(seg=>{
+    if(seg.trim()==="") return '<span class="sp"></span>';
+    const color = SEG_COLORS[parts.filter(x=>x.trim()!=="").indexOf(seg)%SEG_COLORS.length];
+    return '<span class="seg" style="color:'+color+'">'+seg+'</span>';
+  }).join("");
+
+  // 收藏状态
+  const fav = favorites.has(currentIdx);
+  const fb = $("favBtn");
+  fb.textContent = fav?"♥":"♡";
+  fb.classList.toggle("on",fav);
+
+  // 出现次数
+  const cnt = appearCount[currentIdx]||1;
+  const rb = $("repeatBadge");
+  if(cnt>1){ rb.style.display="block"; rb.textContent="第"+cnt+"次出现"; }
+  else rb.style.display="none";
+
+  // 拼写层内容：两种提示模式
+  $("spellBadge").textContent = spellHintMode==="word" ? "👀 看单词拼写 · Unit "+w.u : "✏️ 看中文拼写 · Unit "+w.u;
+  if(spellHintMode==="word"){
+    // 看单词拼写：直接显示彩色分段单词作示范
+    const parts = w.s.split("|");
+    $("spellHintCn").innerHTML = parts.map(seg=>{
+      if(seg.trim()==="") return '<span style="display:inline-block;width:.3em"></span>';
+      const color = SEG_COLORS[parts.filter(x=>x.trim()!=="").indexOf(seg)%SEG_COLORS.length];
+      return '<span style="color:'+color+'">'+seg+'</span>';
+    }).join("");
+    $("spellHintIpa").textContent = w.p+" · 照着单词拼一遍";
+  }else{
+    $("spellHintCn").textContent = w.c;
+    $("spellHintIpa").textContent = w.p;
+  }
+  $("spellLayer").classList.toggle("word-hint", spellHintMode==="word");
+  $("spellTip").textContent = spellHintMode==="word" ? "看单词照着拼 · 熟悉字母组合顺序" : "按回车键也能检查 · 看中文和音标拼出单词";
+  const spellFav = $("spellFavBtn");
+  spellFav.textContent = fav?"♥":"♡";
+  spellFav.classList.toggle("on",fav);
+
+  // 拼写层显示控制；记住/没记住改为常显
+  $("card").classList.toggle("spelling",spellMode);
+  $("dictationBtn").classList.toggle("btn-primary", spellMode && spellHintMode==="cn");
+  $("dictationBtn").classList.toggle("btn-ghost", !(spellMode && spellHintMode==="cn"));
+  $("spellWordBtn").classList.toggle("btn-primary", spellMode && spellHintMode==="word");
+  $("spellWordBtn").classList.toggle("btn-ghost", !(spellMode && spellHintMode==="word"));
+
+  updateProgress();
+  // 自动朗读：仅在新单词出现时播放（翻面/收藏不会重复读）
+  if($("autoSpeakChk").checked && currentIdx!==null && !spellAnswered && currentIdx!==lastSpokenIdx){
+    const thisIdx = currentIdx;
+    lastSpokenIdx = thisIdx;
+    clearTimeout(autoSpeakTimer);
+    autoSpeakTimer = setTimeout(()=>{ if(currentIdx===thisIdx) speakFull(WORDS[thisIdx]); }, 150);
+  }
+}
+
+/* ============ 进度 ============ */
+function updateProgress(){
+  const total = scopeIndices().length;
+  const done = remembered.size;
+  $("progressText").textContent = "本轮已记住 "+done+" / "+total;
+  $("unitCount").textContent = currentUnit==="all"?"全部单元":"Unit "+currentUnit;
+  $("progressFill").style.width = (total? done/total*100:0)+"%";
+}
+
+/* ============ 朗读（支持多段连读：英文/中文） ============ */
+let speakToken = 0; // 打断标记：递增即取消当前连读队列
+function pickVoice(langPrefix){
+  const voices = speechSynthesis.getVoices();
+  const p = langPrefix.toLowerCase();
+  return voices.find(v=>v.lang.toLowerCase()===p)
+      || voices.find(v=>v.lang.toLowerCase().indexOf(p)===0);
+}
+function makeUtterance(text, lang, rate){
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = lang;
+  u.rate = rate || 0.75;
+  const voice = pickVoice(lang.indexOf("zh")===0 ? "zh" : "en");
+  if(voice) u.voice = voice;
+  return u;
+}
+// 依次朗读多段：items = [{text, lang, rate}]
+function speakSequence(items, btn){
+  if(!("speechSynthesis" in window)){ alert("当前浏览器不支持语音合成"); return; }
+  speechSynthesis.cancel();
+  const token = ++speakToken;
+  if(btn) btn.classList.add("playing");
+  let i = 0;
+  function next(){
+    if(token!==speakToken) return; // 已被新朗读打断
+    if(i>=items.length){ if(btn) btn.classList.remove("playing"); return; }
+    const it = items[i++];
+    const u = makeUtterance(it.text, it.lang, it.rate);
+    u.onend = ()=>next();
+    u.onerror = ()=>next();
+    speechSynthesis.speak(u);
+  }
+  next();
+}
+// 打断当前朗读（拼写答对时停读，避免干扰反馈）
+function stopSpeak(){
+  speakToken++;
+  if("speechSynthesis" in window) speechSynthesis.cancel();
+  document.querySelectorAll(".playing").forEach(b=>b.classList.remove("playing"));
+}
+// 单读单词（兼容原有调用）
+function speak(word, btn){
+  speakSequence([{text:word, lang:"en-US", rate:0.75}], btn);
+}
+// 朗读句子：英文例句 → 中文翻译
+function speakSentence(w, btn){
+  speakSequence([
+    {text:w.e, lang:"en-US", rate:0.75},
+    {text:w.t, lang:"zh-CN", rate:0.85}
+  ], btn);
+}
+// 自动朗读整词条：单词 → 英文例句 → 中文翻译
+function speakFull(w){
+  speakSequence([
+    {text:w.w, lang:"en-US", rate:0.75},
+    {text:w.e, lang:"en-US", rate:0.75},
+    {text:w.t, lang:"zh-CN", rate:0.85}
+  ]);
+}
+if("speechSynthesis" in window) speechSynthesis.onvoiceschanged=()=>{};
+
+/* ============ 拼写练习 ============ */
+function clearSpellFeedback(){
+  $("spellInput").value="";
+  $("spellInput").classList.remove("wrong");
+  $("spellFeedback").textContent="";
+  $("spellFeedback").className="spell-feedback";
+  $("spellAnswer").innerHTML="";
+  spellAnswered=false;
+}
+// 进入拼写练习：mode = 'cn'(默写) 或 'word'(看词拼写)
+function enterSpell(mode){
+  spellMode=true;
+  spellHintMode=mode;
+  clearSpellFeedback();
+  lastSpokenIdx=null; // 进入练习时触发自动朗读
+  render();
+  if(currentIdx!==null) $("spellInput").focus();
+}
+$("dictationBtn").onclick=()=>enterSpell("cn");
+$("spellWordBtn").onclick=()=>enterSpell("word");
+// 返回卡片
+$("spellExitBtn").onclick=()=>{
+  spellMode=false;
+  clearSpellFeedback();
+  render();
+};
+// 拼写层收藏
+$("spellFavBtn").onclick=()=>{
+  if(currentIdx===null) return;
+  if(favorites.has(currentIdx)) favorites.delete(currentIdx);
+  else favorites.add(currentIdx);
+  render();
+};
+// 检查拼写
+function checkSpell(){
+  if(currentIdx===null) return;
+  const w = WORDS[currentIdx];
+  const input = $("spellInput");
+  const val = input.value.trim().toLowerCase().replace(/\s+/g," ");
+  const ans = w.w.toLowerCase();
+  const fb = $("spellFeedback");
+  if(!val){ fb.textContent="请先输入单词"; fb.className="spell-feedback no"; input.focus(); return; }
+  if(val===ans){
+    input.classList.remove("wrong");
+    clearTimeout(autoSpeakTimer); stopSpeak(); // 答对后停止当前朗读，避免干扰反馈
+    // 两种模式：答对后短暂显示正确，再自动进入下一个单词
+    fb.textContent="✅ 拼写正确！进入下一个…";
+    fb.className="spell-feedback ok";
+    spellAnswered=true;
+    showSpellAnswerText();
+    const answeredMode = spellHintMode;
+    setTimeout(()=>{ if(spellMode && spellHintMode===answeredMode) goNextWord(); }, 800);
+  }else{
+    input.classList.add("wrong");
+    setTimeout(()=>input.classList.remove("wrong"),450);
+    // 给出提示：首字母 + 分段数，帮助孩子定位
+    const firstLetter = w.w.charAt(0);
+    const segCount = w.s.split("|").filter(x=>x.trim()!=="").length;
+    fb.textContent="❌ 拼写有误，再试一次～ 提示：首字母是 “"+firstLetter+"”，共 "+segCount+" 段";
+    fb.className="spell-feedback no";
+    input.select();
+  }
+}
+$("checkSpellBtn").onclick=checkSpell;
+// 回车检查
+$("spellInput").addEventListener("keydown", e=>{ if(e.key==="Enter") checkSpell(); });
+// 显示答案（彩色分段）
+function showSpellAnswerText(){
+  if(currentIdx===null) return;
+  const w = WORDS[currentIdx];
+  const parts = w.s.split("|");
+  $("spellAnswer").innerHTML = parts.map(seg=>{
+    if(seg.trim()==="") return '<span class="sp" style="display:inline-block;width:.3em"></span>';
+    const color = SEG_COLORS[parts.filter(x=>x.trim()!=="").indexOf(seg)%SEG_COLORS.length];
+    return '<span style="color:'+color+'">'+seg+'</span>';
+  }).join("");
+}
+$("showSpellAnswerBtn").onclick=()=>{
+  showSpellAnswerText();
+  $("spellFeedback").textContent="答案在上面，照着再拼一遍吧";
+  $("spellFeedback").className="spell-feedback";
+};
+// 拼写层听发音
+$("spellSpeakBtn").onclick=()=>{ if(currentIdx!==null) speak(WORDS[currentIdx].w,$("spellSpeakBtn")); };
+
+/* ============ 收藏 ============ */
+$("favBtn").onclick=()=>{
+  if(currentIdx===null) return;
+  if(favorites.has(currentIdx)) favorites.delete(currentIdx);
+  else favorites.add(currentIdx);
+  render();
+};
+
+/* ============ 朗读按钮 ============ */
+$("speakBtn").onclick=()=>{ if(currentIdx!==null) speak(WORDS[currentIdx].w,$("speakBtn")); };
+// 朗读句子：英文例句 + 中文翻译（美音0.75 / 中文0.85）
+$("sentenceSpeakBtn").onclick=()=>{ if(currentIdx!==null) speakSentence(WORDS[currentIdx],$("sentenceSpeakBtn")); };
+
+/* ============ 随机下一个 ============ */
+function goNextWord(){
+  if(queue.length<=1){ clearSpellFeedback(); render(); return; }
+  let pick = Math.floor(Math.random()*queue.length);
+  if(pick===0) pick = 1+Math.floor(Math.random()*(queue.length-1));
+  const target = queue[pick];
+  queue.splice(pick,1);
+  queue.unshift(target);
+  currentIdx = queue[0];
+  clearSpellFeedback(); lastSpokenIdx=null; render();
+}
+$("nextBtn").onclick=goNextWord;
+
+/* ============ 点击卡片空白处：下一个单词 ============ */
+$("card").addEventListener("click", e=>{
+  if(spellMode) return; // 拼写模式不响应
+  // 排除按钮、输入框、卡片提示文字区域
+  if(e.target.closest("button")||e.target.closest("input")||e.target.closest(".card-hint")) return;
+  if(currentIdx===null) return; // 本轮已完成
+  goNextWord();
+});
+
+/* ============ 记住了 ============ */
+$("rememberBtn").onclick=()=>{
+  if(currentIdx===null) return;
+  remembered.add(currentIdx);
+  const pos = queue.indexOf(currentIdx);
+  if(pos>=0) queue.splice(pos,1);
+  if(queue.length===0){ currentIdx=null; clearSpellFeedback(); render(); showDone(); return; }
+  currentIdx = queue[0]; clearSpellFeedback(); render();
+};
+
+/* ============ 没记住：加生词本 + 隔3张再出现 ============ */
+$("forgetBtn").onclick=()=>{
+  if(currentIdx===null) return;
+  const idx = currentIdx;
+  favorites.add(idx);
+  const pos = queue.indexOf(idx);
+  if(pos>=0) queue.splice(pos,1);
+  appearCount[idx] = (appearCount[idx]||1)+1;
+  const insertAt = Math.min(3, queue.length);
+  queue.splice(insertAt,0,idx);
+  currentIdx = queue[0]; clearSpellFeedback(); render();
+};
+
+/* ============ 生词本弹窗 ============ */
+function openFav(){
+  const list=$("favList"); list.innerHTML="";
+  $("favCount").textContent=favorites.size;
+  if(favorites.size===0){
+    list.innerHTML='<div class="empty">还没有收藏的单词，点卡片右上角的 ♡ 收藏吧～</div>';
+  }else{
+    [...favorites].forEach(idx=>{
+      const w=WORDS[idx];
+      const row=document.createElement("div"); row.className="fav-item";
+      row.innerHTML='<div class="fav-word">'+w.w+'<small>'+w.p+" · "+w.c+'</small></div>';
+      const sp=document.createElement("button"); sp.className="fav-speak"; sp.textContent="🔊";
+      sp.onclick=()=>speak(w.w,sp);
+      const rm=document.createElement("button"); rm.className="fav-remove"; rm.textContent="移除";
+      rm.onclick=()=>{ favorites.delete(idx); openFav(); if(currentIdx===idx) render(); };
+      row.appendChild(sp); row.appendChild(rm); list.appendChild(row);
+    });
+  }
+  $("favModal").classList.add("show");
+}
+$("openFavBtn").onclick=openFav;
+$("closeFav").onclick=()=>$("favModal").classList.remove("show");
+$("doneFav").onclick=()=>$("favModal").classList.remove("show");
+$("favModal").addEventListener("click",e=>{ if(e.target===$("favModal")) $("favModal").classList.remove("show"); });
+$("clearFav").onclick=()=>{ if(confirm("确定清空生词本吗？")){ favorites.clear(); openFav(); if(currentIdx!==null) render(); } };
+
+/* ============ 全部完成弹窗 ============ */
+function showDone(){
+  const total=scopeIndices().length;
+  $("doneText").textContent="本轮 "+total+" 个单词全部记住啦！";
+  $("doneModal").classList.add("show");
+}
+$("againBtn").onclick=()=>{ $("doneModal").classList.remove("show"); startRound(); };
+$("closeDone").onclick=()=>$("doneModal").classList.remove("show");
+$("doneModal").addEventListener("click",e=>{ if(e.target===$("doneModal")) $("doneModal").classList.remove("show"); });
+
+/* ============ 启动 ============ */
+buildTabs();
+startRound();
+</script>
+</body>
+</html>
