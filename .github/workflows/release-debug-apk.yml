@@ -43,11 +43,18 @@ jobs:
             yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
           fi
 
-      - name: Restore debug keystore
+      - name: Restore fixed debug keystore
+        env:
+          SECRET_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
-          if [ -s debug.keystore.base64 ]; then
+          if [ -n "$SECRET_KEYSTORE_B64" ]; then
+            echo "Using DEBUG_KEYSTORE_BASE64 from GitHub Secrets"
+            printf '%s' "$SECRET_KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > debug.keystore
+          elif [ -s debug.keystore.base64 ]; then
+            echo "Using committed debug.keystore.base64 from repository"
             tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore
           else
+            echo "::warning::未找到 debug.keystore.base64 或 DEBUG_KEYSTORE_BASE64 Secret，将临时生成随机签名。这会导致每次构建的 APK 无法覆盖安装旧版本，请将 debug.keystore.base64 提交到仓库或配置 Secret。"
             keytool -genkeypair -v \
               -keystore debug.keystore \
               -storepass android \
@@ -58,8 +65,9 @@ jobs:
               -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
           fi
+          keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA256:|SHA1:" || true
 
-      - name: Compute next auto-increment tag
+      - name: Compute next auto-increment tag & APK version
         id: version
         run: |
           git fetch --tags --force
@@ -70,15 +78,23 @@ jobs:
             NEXT_NUM=$(( NEXT_NUM + 1 ))
             TAG="debug-v${NEXT_NUM}"
           done
+          VERSION_CODE=$(( NEXT_NUM + 1 ))
+          VERSION_NAME="1.0.${NEXT_NUM}"
           SHORT_SHA="${GITHUB_SHA::7}"
           BUILD_TIME="$(date -u '+%Y-%m-%d %H:%M UTC')"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "build_num=${NEXT_NUM}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
           echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
           echo "build_time=${BUILD_TIME}" >> "$GITHUB_OUTPUT"
 
       - name: Build Debug APK
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+        run: |
+          gradle :app:assembleDebug \
+            -PAPP_VERSION_CODE="${{ steps.version.outputs.version_code }}" \
+            -PAPP_VERSION_NAME="${{ steps.version.outputs.version_name }}" \
+            --no-daemon --stacktrace
 
       - name: Prepare APK artifact
         run: |
@@ -106,6 +122,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${{ steps.version.outputs.tag }}"
+          VERSION_NAME="${{ steps.version.outputs.version_name }}"
+          VERSION_CODE="${{ steps.version.outputs.version_code }}"
           SHORT_SHA="${{ steps.version.outputs.short_sha }}"
           BUILD_TIME="${{ steps.version.outputs.build_time }}"
           COMMIT_MSG="$(git log -1 --pretty=%B)"
@@ -113,6 +131,7 @@ jobs:
           cat <<EOF > release_notes.md
           ### 微盒 (PocketBox) ${TAG}
 
+          - **版本号**：v${VERSION_NAME} (versionCode ${VERSION_CODE})
           - **构建时间**：${BUILD_TIME}
           - **提交记录**：\`${SHORT_SHA}\` (${GITHUB_REF_NAME})
           - **更新说明**：
@@ -121,6 +140,6 @@ jobs:
 
           gh release create "$TAG" "release-assets/PocketBox-${TAG}.apk" \
             --target "$GITHUB_SHA" \
-            --title "微盒 PocketBox ${TAG}" \
+            --title "微盒 PocketBox ${TAG} (v${VERSION_NAME})" \
             --notes-file release_notes.md \
             --prerelease

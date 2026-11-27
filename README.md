@@ -60,9 +60,9 @@
 
 本仓库已配置 GitHub Actions 自动化工作流（`.github/workflows/release-debug-apk.yml`）：
 
-- 每次向 `main` 或 `master` 分支推送代码时，会自动编译最新调试版 APK，并按 `debug-v1`、`debug-v2`… 自动递增 Tag 发布到仓库 **Releases**（文件名：`PocketBox-debug-vN.apk`），不会重复覆盖历史标签。
-- 也可以在仓库的 **Actions → Build & Release Debug APK** 页面手动点击 **Run workflow** 触发构建。
-- 每次构建产物同时在 Actions Artifacts 中保留 30 天，方便回溯历史版本。
+- 每次向 `main` 或 `master` 分支推送代码时，会自动递增 APK 版本号（`versionCode` 自动加 1、`versionName` 自动递增为 `1.0.1`、`1.0.2`…），并按 `debug-v1`、`debug-v2`… 标签发布到仓库 **Releases**（文件名：`PocketBox-debug-vN.apk`）。
+- 工作流优先使用仓库内的 `debug.keystore.base64`（或 GitHub Secret `DEBUG_KEYSTORE_BASE64`）保持签名一致，确保每次新包都可以直接覆盖升级而不丢失本机数据。
+- 也可以在仓库的 **Actions → Build & Release Debug APK** 页面手动点击 **Run workflow** 触发构建，每次构建产物同时在 Actions Artifacts 中保留 30 天。
 
 ### 方式二：本地构建
 
