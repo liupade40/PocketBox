@@ -22,6 +22,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -57,14 +59,30 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
+      - name: Compute next auto-increment tag
+        id: version
+        run: |
+          git fetch --tags --force
+          LAST_NUM=$(git tag -l 'debug-v*' | sed -n 's/^debug-v\([0-9][0-9]*\)$/\1/p' | sort -n | tail -n 1)
+          NEXT_NUM=$(( ${LAST_NUM:-0} + 1 ))
+          TAG="debug-v${NEXT_NUM}"
+          while git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null 2>&1; do
+            NEXT_NUM=$(( NEXT_NUM + 1 ))
+            TAG="debug-v${NEXT_NUM}"
+          done
+          SHORT_SHA="${GITHUB_SHA::7}"
+          BUILD_TIME="$(date -u '+%Y-%m-%d %H:%M UTC')"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "build_num=${NEXT_NUM}" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "build_time=${BUILD_TIME}" >> "$GITHUB_OUTPUT"
+
       - name: Build Debug APK
         run: gradle :app:assembleDebug --no-daemon --stacktrace
 
       - name: Prepare APK artifact
-        id: apk
         run: |
-          SHORT_SHA="${GITHUB_SHA::7}"
-          BUILD_TIME="$(date -u '+%Y-%m-%d %H:%M UTC')"
+          TAG="${{ steps.version.outputs.tag }}"
           SRC_APK="app/build/outputs/apk/debug/app-debug.apk"
           OUT_DIR="release-assets"
           mkdir -p "$OUT_DIR"
@@ -74,51 +92,35 @@ jobs:
             exit 1
           fi
 
-          cp "$SRC_APK" "$OUT_DIR/PocketBox-debug.apk"
-          cp "$SRC_APK" "$OUT_DIR/PocketBox-debug-${SHORT_SHA}.apk"
-
-          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
-          echo "build_time=${BUILD_TIME}" >> "$GITHUB_OUTPUT"
+          cp "$SRC_APK" "$OUT_DIR/PocketBox-${TAG}.apk"
 
       - name: Upload APK to Workflow Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: PocketBox-debug-${{ steps.apk.outputs.short_sha }}
-          path: release-assets/PocketBox-debug-${{ steps.apk.outputs.short_sha }}.apk
+          name: PocketBox-${{ steps.version.outputs.tag }}
+          path: release-assets/PocketBox-${{ steps.version.outputs.tag }}.apk
           retention-days: 30
 
-      - name: Publish rolling Debug Release
+      - name: Publish Debug Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="debug-latest"
-          SHORT_SHA="${{ steps.apk.outputs.short_sha }}"
-          BUILD_TIME="${{ steps.apk.outputs.build_time }}"
+          TAG="${{ steps.version.outputs.tag }}"
+          SHORT_SHA="${{ steps.version.outputs.short_sha }}"
+          BUILD_TIME="${{ steps.version.outputs.build_time }}"
           COMMIT_MSG="$(git log -1 --pretty=%B)"
 
           cat <<EOF > release_notes.md
-          ### 微盒 (PocketBox) Debug 自动构建
+          ### 微盒 (PocketBox) ${TAG}
 
           - **构建时间**：${BUILD_TIME}
           - **提交记录**：\`${SHORT_SHA}\` (${GITHUB_REF_NAME})
           - **更新说明**：
           ${COMMIT_MSG}
-
-          > 每次推送到 \`${GITHUB_REF_NAME}\` 分支都会自动重新编译并覆盖更新本 Release 中的 \`PocketBox-debug.apk\`，可直接下载覆盖安装。
           EOF
 
-          git tag -f "$TAG" "$GITHUB_SHA"
-          git push -f origin "refs/tags/${TAG}"
-
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" release-assets/PocketBox-debug.apk --clobber
-            gh release edit "$TAG" \
-              --title "微盒 PocketBox Debug (${SHORT_SHA})" \
-              --notes-file release_notes.md \
-              --prerelease
-          else
-            gh release create "$TAG" release-assets/PocketBox-debug.apk \
-              --title "微盒 PocketBox Debug (${SHORT_SHA})" \
-              --notes-file release_notes.md \
-              --prerelease
-          fi
+          gh release create "$TAG" "release-assets/PocketBox-${TAG}.apk" \
+            --target "$GITHUB_SHA" \
+            --title "微盒 PocketBox ${TAG}" \
+            --notes-file release_notes.md \
+            --prerelease

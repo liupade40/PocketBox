@@ -76,6 +76,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -114,6 +115,7 @@ import kotlin.math.roundToInt
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun HtmlRunnerScreen(
+    expectedToolId: String,
     uiState: RunnerUiState,
     packageManager: ToolPackageManager,
     snackbarHostState: SnackbarHostState,
@@ -143,7 +145,7 @@ fun HtmlRunnerScreen(
     var isMoreMenuOpen by remember { mutableStateOf(false) }
     var lastAppliedReload by remember { mutableIntStateOf(-1) }
 
-    val tool = uiState.tool
+    val tool = uiState.tool?.takeIf { it.id == expectedToolId }
     val latestOfflineOnly by rememberUpdatedState(tool?.offlineOnly ?: true)
     val latestCorsProxy by rememberUpdatedState(tool?.allowCorsProxy ?: false)
     val latestDesktopMode by rememberUpdatedState(uiState.isDesktopMode)
@@ -173,17 +175,10 @@ fun HtmlRunnerScreen(
         )
     }
 
-    // Properly tear down WebView & TTS engine on exit to prevent memory leaks
+    // Properly tear down TTS engine on exit to prevent memory leaks
     DisposableEffect(Unit) {
         onDispose {
             ttsBridge.shutdown()
-            webViewRef?.apply {
-                removeJavascriptInterface(PocketBoxCorsBridge.JS_INTERFACE_NAME)
-                removeJavascriptInterface(PocketBoxTtsBridge.JS_INTERFACE_NAME)
-                stopLoading()
-                destroy()
-            }
-            webViewRef = null
         }
     }
 
@@ -264,7 +259,21 @@ fun HtmlRunnerScreen(
                 )
             }
 
-            // Fullscreen WebView Surface
+            // Tear down and recreate WebView cleanly whenever tool.id changes or screen disposes
+            DisposableEffect(tool.id) {
+                onDispose {
+                    webViewRef?.apply {
+                        removeJavascriptInterface(PocketBoxCorsBridge.JS_INTERFACE_NAME)
+                        removeJavascriptInterface(PocketBoxTtsBridge.JS_INTERFACE_NAME)
+                        stopLoading()
+                        destroy()
+                    }
+                    webViewRef = null
+                }
+            }
+
+            // Fullscreen WebView Surface strictly keyed per tool.id
+            key(tool.id) {
             AndroidView(
                 modifier = Modifier
                     .fillMaxSize()
@@ -396,6 +405,7 @@ fun HtmlRunnerScreen(
                     }
                 }
             )
+            }
 
             // Subtle top loading progress line
             if (uiState.isLoadingPage && uiState.pageProgress in 1..99) {

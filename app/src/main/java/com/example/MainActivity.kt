@@ -330,10 +330,14 @@ private fun PocketBoxApp(
                 runnerEditorVm.attachRunnerTool(toolId)
             }
             HtmlRunnerScreen(
+                expectedToolId = toolId,
                 uiState = runnerState,
                 packageManager = repository.packageManager,
                 snackbarHostState = runnerSnackbar,
-                onExit = { navController.popBackStack() },
+                onExit = {
+                    runnerEditorVm.detachRunnerTool(toolId)
+                    navController.popBackStack()
+                },
                 onReload = runnerEditorVm::triggerReload,
                 onOpenEditor = { id ->
                     navController.navigate("editor/$id?fromRunner=true") {

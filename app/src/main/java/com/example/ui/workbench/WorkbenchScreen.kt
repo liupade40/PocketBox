@@ -264,13 +264,21 @@ fun WorkbenchScreen(
                         modifier = Modifier.fillMaxSize()
                     ) {
                         if (pinnedTools.isNotEmpty() && uiState.selectedFilter != FILTER_PINNED) {
-                            item(span = { GridItemSpan(maxLineSpan) }, key = "header_pinned") {
+                            item(
+                                span = { GridItemSpan(maxLineSpan) },
+                                key = "header_pinned",
+                                contentType = "section_header"
+                            ) {
                                 SectionHeader(
                                     title = stringResource(R.string.section_pinned),
                                     count = pinnedTools.size
                                 )
                             }
-                            items(pinnedTools, key = { "pin_${it.id}" }) { tool ->
+                            items(
+                                items = pinnedTools,
+                                key = { it.id },
+                                contentType = { "tool_card" }
+                            ) { tool ->
                                 ToolBentoCard(
                                     tool = tool,
                                     onClick = { onOpenTool(tool) },
@@ -294,7 +302,11 @@ fun WorkbenchScreen(
 
                         if (displayRest.isNotEmpty()) {
                             if (pinnedTools.isNotEmpty() && uiState.selectedFilter != FILTER_PINNED) {
-                                item(span = { GridItemSpan(maxLineSpan) }, key = "header_all") {
+                                item(
+                                    span = { GridItemSpan(maxLineSpan) },
+                                    key = "header_all",
+                                    contentType = "section_header"
+                                ) {
                                     SectionHeader(
                                         title = stringResource(R.string.section_all_tools),
                                         count = displayRest.size,
@@ -302,7 +314,11 @@ fun WorkbenchScreen(
                                     )
                                 }
                             }
-                            items(displayRest, key = { it.id }) { tool ->
+                            items(
+                                items = displayRest,
+                                key = { it.id },
+                                contentType = { "tool_card" }
+                            ) { tool ->
                                 ToolBentoCard(
                                     tool = tool,
                                     onClick = { onOpenTool(tool) },

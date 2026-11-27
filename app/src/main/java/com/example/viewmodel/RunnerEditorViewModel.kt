@@ -9,6 +9,7 @@ import com.example.data.model.ConsoleLogEntry
 import com.example.data.model.HtmlToolEntity
 import com.example.data.model.ToolEditableFile
 import com.example.data.repository.ToolRepository
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -94,19 +95,22 @@ class RunnerEditorViewModel(
     val events = _events.asSharedFlow()
 
     private var observingToolId: String? = null
+    private var observeToolJob: Job? = null
 
     fun attachRunnerTool(toolId: String) {
-        if (observingToolId == toolId && _runnerState.value.tool != null) {
+        if (observingToolId == toolId && observeToolJob?.isActive == true && _runnerState.value.tool?.id == toolId) {
             return
         }
+        observeToolJob?.cancel()
         observingToolId = toolId
         _runnerState.value = RunnerUiState(isLoadingPage = true)
 
         viewModelScope.launch {
             repository.recordOpen(toolId)
         }
-        viewModelScope.launch {
+        observeToolJob = viewModelScope.launch {
             repository.observeTool(toolId).collect { tool ->
+                if (observingToolId != toolId) return@collect
                 _runnerState.update { state ->
                     state.copy(
                         tool = tool,
@@ -114,6 +118,15 @@ class RunnerEditorViewModel(
                     )
                 }
             }
+        }
+    }
+
+    fun detachRunnerTool(toolId: String) {
+        if (observingToolId == toolId) {
+            observeToolJob?.cancel()
+            observeToolJob = null
+            observingToolId = null
+            _runnerState.value = RunnerUiState(isLoadingPage = true)
         }
     }
 
