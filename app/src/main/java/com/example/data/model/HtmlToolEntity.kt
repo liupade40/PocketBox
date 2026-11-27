@@ -18,6 +18,7 @@ data class HtmlToolEntity(
     val isPinned: Boolean = false,
     val offlineOnly: Boolean = false,
     val allowCorsProxy: Boolean = false,
+    val sourceUrl: String = "",
     val fileSizeBytes: Long = 0L,
     val fileCount: Int = 1,
     val createdAt: Long = System.currentTimeMillis(),
@@ -75,6 +76,8 @@ data class ToolEditableFile(
 data class PendingImportPreview(
     val sourceUri: Uri?,
     val rawHtmlText: String? = null,
+    val downloadedTempFile: java.io.File? = null,
+    val sourceUrl: String = "",
     val suggestedTitle: String,
     val suggestedCategory: String = "效率",
     val isZip: Boolean = false,

@@ -43,6 +43,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.DeleteSweep
@@ -124,6 +125,7 @@ fun HtmlRunnerScreen(
     onOpenEditor: (String) -> Unit,
     onExport: () -> Unit,
     onUpdatePackage: () -> Unit,
+    onUpdateFromSourceUrl: () -> Unit,
     onToggleImmersive: () -> Unit,
     onToggleOfflineOnly: () -> Unit,
     onToggleCorsProxy: () -> Unit,
@@ -565,6 +567,18 @@ fun HtmlRunnerScreen(
                                     onClick = onToggleDesktopMode
                                 )
                                 HorizontalDivider()
+                                if (tool.sourceUrl.isNotBlank()) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_update_from_url)) },
+                                        leadingIcon = {
+                                            Icon(Icons.Outlined.CloudDownload, contentDescription = null)
+                                        },
+                                        onClick = {
+                                            isMoreMenuOpen = false
+                                            onUpdateFromSourceUrl()
+                                        }
+                                    )
+                                }
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.action_update_package)) },
                                     leadingIcon = {

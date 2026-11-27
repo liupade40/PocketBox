@@ -253,6 +253,33 @@ class RunnerEditorViewModel(
         }
     }
 
+    fun updateCurrentToolFromUrl(rawUrl: String) {
+        val tool = _runnerState.value.tool ?: return
+        val targetUrl = rawUrl.trim().ifBlank { tool.sourceUrl.trim() }
+        if (targetUrl.isEmpty()) {
+            _events.tryEmit(RunnerEditorEvent.ShowMessage("当前工具未绑定更新链接"))
+            return
+        }
+        viewModelScope.launch {
+            _events.tryEmit(RunnerEditorEvent.ShowMessage("正在从远端链接拉取更新…"))
+            runCatching {
+                repository.replaceToolPackageFromUrl(tool, targetUrl)
+            }.onSuccess { (updated, hasCdn) ->
+                appendConsoleLog(
+                    ConsoleLevel.INFO,
+                    "已从远端链接原地更新工具包（${updated.fileCount} 个文件），本地存储已保留",
+                    "PocketBox"
+                )
+                triggerReload()
+                val cdnHint = if (hasCdn && updated.offlineOnly) "（检测到外链资源，若样式异常可关闭纯离线模式）" else ""
+                _events.tryEmit(RunnerEditorEvent.ShowMessage("已从链接更新「${updated.title}」并刷新$cdnHint"))
+            }.onFailure { err ->
+                appendConsoleLog(ConsoleLevel.ERROR, "远端链接更新失败：${err.message}", "PocketBox")
+                _events.tryEmit(RunnerEditorEvent.ShowMessage("远端更新失败：${err.message ?: "请检查网络或链接"}"))
+            }
+        }
+    }
+
     fun appendConsoleLog(level: ConsoleLevel, message: String, sourceLine: String) {
         val entry = ConsoleLogEntry(
             id = logIdCounter.getAndIncrement(),

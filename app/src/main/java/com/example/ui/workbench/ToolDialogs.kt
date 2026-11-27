@@ -23,14 +23,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -74,6 +78,7 @@ import com.example.ui.theme.ToolAccentSwatches
 fun AddToolBottomSheet(
     onDismiss: () -> Unit,
     onPickFileClick: () -> Unit,
+    onImportUrlClick: () -> Unit,
     onCreateCodeClick: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -106,6 +111,18 @@ fun AddToolBottomSheet(
                 onClick = {
                     onDismiss()
                     onPickFileClick()
+                }
+            )
+
+            ImportOptionTile(
+                icon = Icons.Outlined.CloudDownload,
+                title = stringResource(R.string.sheet_import_url_title),
+                subtitle = stringResource(R.string.sheet_import_url_desc),
+                emphasized = false,
+                modifier = Modifier.testTag("sheet_import_url_button"),
+                onClick = {
+                    onDismiss()
+                    onImportUrlClick()
                 }
             )
 
@@ -226,6 +243,130 @@ private fun ImportOptionTile(
             }
         }
     }
+}
+
+@Composable
+fun ImportFromUrlDialog(
+    onDismiss: () -> Unit,
+    onFetchUrl: (String) -> Unit
+) {
+    val clipboard = LocalClipboardManager.current
+    var urlInput by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(24.dp),
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = stringResource(R.string.sheet_import_url_title),
+                    style = MaterialTheme.typography.titleLarge
+                )
+                Text(
+                    text = "自动下载到本地离线沙盒，并记住来源地址以便一键更新",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedTextField(
+                    value = urlInput,
+                    onValueChange = { urlInput = it },
+                    label = { Text("HTTPS 下载链接") },
+                    placeholder = { Text("https://.../tool.html 或 dist.zip") },
+                    singleLine = true,
+                    trailingIcon = {
+                        if (urlInput.isNotEmpty()) {
+                            IconButton(onClick = { urlInput = "" }) {
+                                Icon(Icons.Rounded.Close, contentDescription = "清空链接")
+                            }
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("import_url_input")
+                )
+
+                OutlinedButton(
+                    onClick = {
+                        val clip = clipboard.getText()?.text?.trim().orEmpty()
+                        if (clip.isNotBlank()) {
+                            urlInput = clip
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("paste_clipboard_url_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.ContentPaste,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("粘贴剪贴板中的链接")
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Info,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .padding(top = 2.dp)
+                                .size(16.dp)
+                        )
+                        Text(
+                            text = "支持 .html 单文件或 .zip 压缩包（含 React/Vue/Angular dist 包），粘贴 GitHub 文件链接会自动转为 Raw 直链；仅允许公网 HTTPS 地址（上限 30MB）。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = urlInput.trim().isNotEmpty(),
+                onClick = {
+                    val target = urlInput.trim()
+                    onDismiss()
+                    onFetchUrl(target)
+                },
+                modifier = Modifier.testTag("confirm_import_url_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.CloudDownload,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text("下载并导入")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        }
+    )
 }
 
 @Composable
@@ -568,10 +709,13 @@ fun UpdateToolPackageDialog(
     tool: HtmlToolEntity,
     onDismiss: () -> Unit,
     onPickFileUpdate: () -> Unit,
+    onUrlUpdate: (url: String, openRunnerAfter: Boolean) -> Unit,
     onPasteHtmlUpdate: (htmlContent: String, openRunnerAfter: Boolean) -> Unit
 ) {
     val clipboard = LocalClipboardManager.current
     var pastedHtml by remember(tool.id) { mutableStateOf("") }
+    var remoteUrl by remember(tool.id) { mutableStateOf(tool.sourceUrl) }
+    var showUrlInput by remember(tool.id) { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -597,17 +741,89 @@ fun UpdateToolPackageDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                if (tool.sourceUrl.isNotBlank()) {
+                    ImportOptionTile(
+                        icon = Icons.Outlined.CloudDownload,
+                        title = "一键从原链接拉取更新",
+                        subtitle = tool.sourceUrl,
+                        emphasized = true,
+                        modifier = Modifier.testTag("update_from_saved_url_button"),
+                        onClick = {
+                            onDismiss()
+                            onUrlUpdate(tool.sourceUrl, true)
+                        }
+                    )
+                }
+
                 ImportOptionTile(
                     icon = Icons.Outlined.FolderOpen,
                     title = "选择新版 .html 或 .zip 覆盖更新",
                     subtitle = "自动校验并原子替换文件，失败不损坏旧版本",
-                    emphasized = true,
+                    emphasized = tool.sourceUrl.isBlank(),
                     modifier = Modifier.testTag("update_pick_file_button"),
                     onClick = {
                         onDismiss()
                         onPickFileUpdate()
                     }
                 )
+
+                OutlinedButton(
+                    onClick = { showUrlInput = !showUrlInput },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("update_toggle_url_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Link,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (tool.sourceUrl.isNotBlank()) "使用其他 URL 链接拉取更新"
+                        else "从 URL 链接拉取新版（并记住更新地址）"
+                    )
+                }
+
+                if (showUrlInput) {
+                    OutlinedTextField(
+                        value = remoteUrl,
+                        onValueChange = { remoteUrl = it },
+                        label = { Text("新版 .html / .zip 下载链接") },
+                        placeholder = { Text("https://...") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("update_url_input")
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                val clip = clipboard.getText()?.text?.trim().orEmpty()
+                                if (clip.isNotBlank()) remoteUrl = clip
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("粘贴链接")
+                        }
+                        Button(
+                            enabled = remoteUrl.trim().isNotEmpty(),
+                            onClick = {
+                                val target = remoteUrl.trim()
+                                onDismiss()
+                                onUrlUpdate(target, true)
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("update_url_confirm_button")
+                        ) {
+                            Text("拉取并运行")
+                        }
+                    }
+                }
 
                 OutlinedButton(
                     onClick = {
@@ -692,7 +908,8 @@ fun EditToolMetaDialog(
         accentIndex: Int,
         iconKey: String,
         offlineOnly: Boolean,
-        allowCorsProxy: Boolean
+        allowCorsProxy: Boolean,
+        sourceUrl: String
     ) -> Unit
 ) {
     var title by remember(tool.id) { mutableStateOf(tool.title) }
@@ -703,6 +920,7 @@ fun EditToolMetaDialog(
     var iconKey by remember(tool.id) { mutableStateOf(tool.iconKey) }
     var offlineOnly by remember(tool.id) { mutableStateOf(tool.offlineOnly) }
     var allowCorsProxy by remember(tool.id) { mutableStateOf(tool.allowCorsProxy) }
+    var sourceUrl by remember(tool.id) { mutableStateOf(tool.sourceUrl) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -740,6 +958,14 @@ fun EditToolMetaDialog(
                     value = tags,
                     onValueChange = { tags = it },
                     label = { Text("标签（逗号分隔）") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = sourceUrl,
+                    onValueChange = { sourceUrl = it },
+                    label = { Text("更新来源链接（选填）") },
+                    placeholder = { Text("https://.../tool.html 或 dist.zip") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -808,7 +1034,8 @@ fun EditToolMetaDialog(
                         accentIndex,
                         iconKey,
                         offlineOnly,
-                        allowCorsProxy
+                        allowCorsProxy,
+                        sourceUrl
                     )
                 },
                 modifier = Modifier.testTag("save_meta_button")

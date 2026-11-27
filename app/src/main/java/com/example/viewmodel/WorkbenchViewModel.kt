@@ -179,12 +179,35 @@ class WorkbenchViewModel(
         }
     }
 
+    fun inspectIncomingUrl(rawUrl: String) {
+        val trimmed = rawUrl.trim()
+        if (trimmed.isEmpty()) {
+            emitMessage("请输入有效的 HTTPS 链接")
+            return
+        }
+        viewModelScope.launch {
+            isImporting.value = true
+            emitMessage("正在拉取远端文件…")
+            runCatching { repository.inspectUrl(trimmed) }
+                .onSuccess { preview ->
+                    repository.cleanupImportPreview(pendingImport.value)
+                    pendingImport.value = preview
+                }
+                .onFailure { err ->
+                    emitMessage("下载失败：${err.message ?: "请检查网络或链接地址"}")
+                }
+            isImporting.value = false
+        }
+    }
+
     fun inspectIncomingRawHtml(rawText: String) {
         if (rawText.isBlank()) return
+        repository.cleanupImportPreview(pendingImport.value)
         pendingImport.value = repository.inspectRawHtml(rawText)
     }
 
     fun dismissPendingImport() {
+        repository.cleanupImportPreview(pendingImport.value)
         pendingImport.value = null
     }
 
@@ -276,7 +299,8 @@ class WorkbenchViewModel(
         accentColorIndex: Int,
         iconKey: String,
         offlineOnly: Boolean,
-        allowCorsProxy: Boolean
+        allowCorsProxy: Boolean,
+        sourceUrl: String
     ) {
         viewModelScope.launch {
             val effectiveCors = if (offlineOnly) false else allowCorsProxy
@@ -288,7 +312,8 @@ class WorkbenchViewModel(
                 accentColorIndex = accentColorIndex,
                 iconKey = iconKey,
                 offlineOnly = offlineOnly,
-                allowCorsProxy = effectiveCors
+                allowCorsProxy = effectiveCors,
+                sourceUrl = sourceUrl.trim()
             )
             repository.updateToolMetadata(updated)
             emitMessage("已更新「${updated.title}」")
@@ -398,6 +423,30 @@ class WorkbenchViewModel(
                 }
             }.onFailure { err ->
                 emitMessage("更新失败：${err.message ?: "未知错误"}")
+            }
+            isImporting.value = false
+        }
+    }
+
+    fun updateToolFromUrl(tool: HtmlToolEntity, rawUrl: String, openRunnerAfter: Boolean) {
+        val trimmed = rawUrl.trim()
+        if (trimmed.isEmpty()) {
+            emitMessage("请先输入更新链接")
+            return
+        }
+        viewModelScope.launch {
+            isImporting.value = true
+            emitMessage("正在从链接拉取新版「${tool.title}」…")
+            runCatching {
+                repository.replaceToolPackageFromUrl(tool, trimmed)
+            }.onSuccess { (updated, hasCdn) ->
+                val cdnHint = if (hasCdn && updated.offlineOnly) "（检测到外链，若样式异常可关闭纯离线）" else ""
+                emitMessage("已从链接更新「${updated.title}」，原缓存已保留$cdnHint")
+                if (openRunnerAfter) {
+                    _events.tryEmit(WorkbenchEvent.OpenRunner(updated.id))
+                }
+            }.onFailure { err ->
+                emitMessage("远端更新失败：${err.message ?: "请检查网络或链接地址"}")
             }
             isImporting.value = false
         }

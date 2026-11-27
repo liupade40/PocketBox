@@ -10,7 +10,7 @@ import com.example.data.model.HtmlToolEntity
 
 @Database(
     entities = [HtmlToolEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class PocketBoxDatabase : RoomDatabase() {
@@ -28,6 +28,14 @@ abstract class PocketBoxDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE html_tools ADD COLUMN sourceUrl TEXT NOT NULL DEFAULT ''"
+                )
+            }
+        }
+
         fun getInstance(context: Context): PocketBoxDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -35,7 +43,7 @@ abstract class PocketBoxDatabase : RoomDatabase() {
                     PocketBoxDatabase::class.java,
                     "pocketbox_tools.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { INSTANCE = it }
             }

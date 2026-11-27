@@ -64,8 +64,15 @@ class ToolRepository(
 
     suspend fun inspectUri(uri: Uri): PendingImportPreview = packageManager.inspectUriForImport(uri)
 
+    suspend fun inspectUrl(rawUrl: String): PendingImportPreview =
+        packageManager.inspectUrlForImport(rawUrl)
+
     fun inspectRawHtml(rawHtml: String): PendingImportPreview =
         packageManager.inspectRawHtmlForImport(rawHtml)
+
+    fun cleanupImportPreview(preview: PendingImportPreview?) {
+        packageManager.cleanupTempFile(preview?.downloadedTempFile)
+    }
 
     suspend fun importToolFromPreview(
         preview: PendingImportPreview,
@@ -79,6 +86,11 @@ class ToolRepository(
     ): HtmlToolEntity {
         val toolId = packageManager.newToolId()
         val stats = when {
+            preview.downloadedTempFile != null -> packageManager.installFromLocalFile(
+                file = preview.downloadedTempFile,
+                isZipHint = preview.isZip,
+                toolId = toolId
+            )
             preview.sourceUri != null -> packageManager.installFromUri(
                 uri = preview.sourceUri,
                 isZipHint = preview.isZip,
@@ -103,6 +115,7 @@ class ToolRepository(
             isZipBundle = stats.isZipBundle,
             isPinned = false,
             offlineOnly = offlineOnly,
+            sourceUrl = preview.sourceUrl,
             fileSizeBytes = stats.fileSizeBytes,
             fileCount = stats.fileCount,
             createdAt = System.currentTimeMillis(),
@@ -172,6 +185,22 @@ class ToolRepository(
         val updated = tool.copy(
             entryFile = stats.entryFile,
             isZipBundle = stats.isZipBundle,
+            fileSizeBytes = stats.fileSizeBytes,
+            fileCount = stats.fileCount
+        )
+        dao.updateTool(updated)
+        return updated to stats.detectedExternalCdn
+    }
+
+    suspend fun replaceToolPackageFromUrl(
+        tool: HtmlToolEntity,
+        rawUrl: String
+    ): Pair<HtmlToolEntity, Boolean> {
+        val (stats, normalizedUrl) = packageManager.replaceFromUrl(tool.id, rawUrl)
+        val updated = tool.copy(
+            entryFile = stats.entryFile,
+            isZipBundle = stats.isZipBundle,
+            sourceUrl = normalizedUrl,
             fileSizeBytes = stats.fileSizeBytes,
             fileCount = stats.fileCount
         )

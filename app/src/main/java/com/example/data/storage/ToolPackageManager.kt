@@ -6,6 +6,7 @@ import android.provider.OpenableColumns
 import com.example.data.model.HtmlToolEntity
 import com.example.data.model.PendingImportPreview
 import com.example.data.model.ToolEditableFile
+import com.example.runner.CorsProxyClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.BufferedInputStream
@@ -13,7 +14,11 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.InputStream
 import java.io.OutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLDecoder
 import java.util.Locale
 import java.util.UUID
 import java.util.zip.ZipEntry
@@ -35,10 +40,15 @@ class ToolPackageManager(private val context: Context) {
     companion object {
         private const val TOOLS_ROOT_NAME = "tools"
         private const val EXPORTS_CACHE_NAME = "exports"
+        private const val URL_IMPORTS_CACHE_NAME = "url_imports"
         private const val MAX_ZIP_ENTRIES = 500
         private const val MAX_UNPACKED_BYTES = 50L * 1024L * 1024L // 50 MB
         private const val MAX_SINGLE_HTML_BYTES = 15L * 1024L * 1024L // 15 MB
+        private const val MAX_REMOTE_DOWNLOAD_BYTES = 30L * 1024L * 1024L // 30 MB
         private const val MAX_EDITABLE_FILE_BYTES = 2L * 1024L * 1024L // 2 MB
+        private const val MAX_REMOTE_REDIRECTS = 5
+        private const val REMOTE_CONNECT_TIMEOUT_MS = 15_000
+        private const val REMOTE_READ_TIMEOUT_MS = 30_000
 
         private val EDITABLE_EXTENSIONS = setOf(
             "html", "htm", "css", "js", "mjs", "cjs", "json", "svg", "txt", "md", "xml"
@@ -53,13 +63,23 @@ class ToolPackageManager(private val context: Context) {
             pattern = """(?:src|href)\s*=\s*["']https?://""",
             options = setOf(RegexOption.IGNORE_CASE)
         )
+
+        private val GITHUB_BLOB_REGEX = Regex(
+            pattern = """^https://github\.com/([^/]+)/([^/]+)/blob/(.+)$""",
+            options = setOf(RegexOption.IGNORE_CASE)
+        )
     }
+
+    private val urlValidator = CorsProxyClient()
 
     private val toolsRootDir: File
         get() = File(context.filesDir, TOOLS_ROOT_NAME).apply { if (!exists()) mkdirs() }
 
     private val exportsCacheDir: File
         get() = File(context.cacheDir, EXPORTS_CACHE_NAME).apply { if (!exists()) mkdirs() }
+
+    private val urlImportsCacheDir: File
+        get() = File(context.cacheDir, URL_IMPORTS_CACHE_NAME).apply { if (!exists()) mkdirs() }
 
     fun getToolDir(toolId: String): File {
         val safeId = sanitizeToolId(toolId)
@@ -141,6 +161,65 @@ class ToolPackageManager(private val context: Context) {
         )
     }
 
+    /**
+     * Downloads a remote public HTTPS .html or .zip package to a temporary cache file
+     * (enforcing SSRF protections and size limits) and returns an import preview.
+     */
+    suspend fun inspectUrlForImport(rawUrl: String): PendingImportPreview = withContext(Dispatchers.IO) {
+        val normalizedUrl = normalizeRemoteUrl(rawUrl)
+        val downloaded = downloadRemoteFile(normalizedUrl)
+        try {
+            val isZip = isZipFile(downloaded.file, downloaded.fileName, downloaded.contentType)
+            if (isZip) {
+                val baseName = downloaded.fileName
+                    .removeSuffix(".zip").removeSuffix(".ZIP")
+                    .ifBlank { "远端网页工具包" }
+                val inspection = peekZipMetadataFromFile(downloaded.file)
+                PendingImportPreview(
+                    sourceUri = null,
+                    downloadedTempFile = downloaded.file,
+                    sourceUrl = normalizedUrl,
+                    suggestedTitle = inspection.first?.take(40) ?: baseName,
+                    isZip = true,
+                    detectedExternalCdn = inspection.second,
+                    sourceDisplayName = downloaded.fileName.ifBlank { normalizedUrl }
+                )
+            } else {
+                val htmlPreview = FileInputStream(downloaded.file).use {
+                    readStreamUpTo(it, 256 * 1024).toString(Charsets.UTF_8)
+                }
+                val parsedTitle = extractHtmlTitle(htmlPreview)
+                val fallbackName = downloaded.fileName
+                    .removeSuffix(".html").removeSuffix(".HTML")
+                    .removeSuffix(".htm").removeSuffix(".HTM")
+                    .ifBlank { Uri.parse(normalizedUrl).host ?: "远端 HTML 小工具" }
+                PendingImportPreview(
+                    sourceUri = null,
+                    downloadedTempFile = downloaded.file,
+                    sourceUrl = normalizedUrl,
+                    suggestedTitle = parsedTitle?.take(40) ?: fallbackName,
+                    isZip = false,
+                    detectedExternalCdn = EXTERNAL_CDN_REGEX.containsMatchIn(htmlPreview),
+                    sourceDisplayName = downloaded.fileName.ifBlank { normalizedUrl }
+                )
+            }
+        } catch (e: Exception) {
+            downloaded.file.delete()
+            throw e
+        }
+    }
+
+    fun cleanupTempFile(file: File?) {
+        runCatching {
+            if (file != null && file.exists()) {
+                val canonicalCache = urlImportsCacheDir.canonicalPath
+                if (file.canonicalPath.startsWith(canonicalCache + File.separator)) {
+                    file.delete()
+                }
+            }
+        }
+    }
+
     suspend fun installSingleHtml(
         htmlContent: String,
         toolId: String = newToolId()
@@ -209,6 +288,55 @@ class ToolPackageManager(private val context: Context) {
         }
     }
 
+    suspend fun installFromLocalFile(
+        file: File,
+        isZipHint: Boolean,
+        toolId: String = newToolId()
+    ): PackagedToolStats = withContext(Dispatchers.IO) {
+        try {
+            if (isZipHint || hasZipMagicBytes(file)) {
+                FileInputStream(file).use { fis ->
+                    installZipFromStream(fis, toolId)
+                }
+            } else {
+                require(file.length() <= MAX_SINGLE_HTML_BYTES) { "HTML 文件过大（超过 15MB 限制）" }
+                val content = file.readText(Charsets.UTF_8)
+                installSingleHtml(content, toolId)
+            }
+        } finally {
+            cleanupTempFile(file)
+        }
+    }
+
+    suspend fun replaceFromUrl(
+        toolId: String,
+        rawUrl: String
+    ): Pair<PackagedToolStats, String> = withContext(Dispatchers.IO) {
+        val normalizedUrl = normalizeRemoteUrl(rawUrl)
+        val downloaded = downloadRemoteFile(normalizedUrl)
+        val stagingId = "${sanitizeToolId(toolId)}_stg_${UUID.randomUUID().toString().take(6)}"
+        val stagingDir = getToolDir(stagingId)
+        try {
+            val isZip = isZipFile(downloaded.file, downloaded.fileName, downloaded.contentType)
+            val stagedStats = if (isZip) {
+                FileInputStream(downloaded.file).use { fis ->
+                    installZipFromStream(fis, stagingId)
+                }
+            } else {
+                require(downloaded.file.length() <= MAX_SINGLE_HTML_BYTES) { "HTML 文件过大（超过 15MB 限制）" }
+                val content = downloaded.file.readText(Charsets.UTF_8)
+                installSingleHtml(content, stagingId)
+            }
+            swapStagingIntoTarget(stagingDir, getToolDir(toolId))
+            stagedStats.copy(toolId = sanitizeToolId(toolId)) to normalizedUrl
+        } catch (e: Exception) {
+            if (stagingDir.exists()) stagingDir.deleteRecursively()
+            throw e
+        } finally {
+            cleanupTempFile(downloaded.file)
+        }
+    }
+
     suspend fun replaceWithSingleHtml(
         toolId: String,
         htmlContent: String
@@ -253,6 +381,14 @@ class ToolPackageManager(private val context: Context) {
     }
 
     private fun installZipFromUri(uri: Uri, toolId: String): PackagedToolStats {
+        val inputStream = context.contentResolver.openInputStream(uri)
+            ?: throw IllegalStateException("无法读取所选压缩包文件")
+        return inputStream.use { raw ->
+            installZipFromStream(raw, toolId)
+        }
+    }
+
+    private fun installZipFromStream(rawStream: InputStream, toolId: String): PackagedToolStats {
         val targetDir = getToolDir(toolId)
         if (targetDir.exists()) targetDir.deleteRecursively()
         targetDir.mkdirs()
@@ -261,11 +397,7 @@ class ToolPackageManager(private val context: Context) {
         var totalBytes = 0L
 
         try {
-            val inputStream = context.contentResolver.openInputStream(uri)
-                ?: throw IllegalStateException("无法读取所选压缩包文件")
-
-            inputStream.use { raw ->
-                ZipInputStream(BufferedInputStream(raw)).use { zis ->
+            ZipInputStream(BufferedInputStream(rawStream)).use { zis ->
                     val buffer = ByteArray(8192)
                     var entry: ZipEntry? = zis.nextEntry
                     while (entry != null) {
@@ -307,7 +439,6 @@ class ToolPackageManager(private val context: Context) {
                         zis.closeEntry()
                         entry = zis.nextEntry
                     }
-                }
             }
 
             // If ZIP had a single top-level wrapper folder (e.g., my-tool/index.html), unwrap cleanly
@@ -495,33 +626,179 @@ class ToolPackageManager(private val context: Context) {
             .minByOrNull { it.count { c -> c == '/' } }
     }
 
+    private data class RemoteDownloadResult(
+        val file: File,
+        val fileName: String,
+        val contentType: String
+    )
+
+    private fun normalizeRemoteUrl(rawUrl: String): String {
+        val trimmed = rawUrl.trim()
+        require(trimmed.isNotEmpty()) { "请输入下载地址" }
+        val withScheme = if (!trimmed.contains("://")) "https://$trimmed" else trimmed
+        val uri = Uri.parse(withScheme)
+        require(uri.scheme.equals("https", ignoreCase = true)) {
+            "仅支持安全的 HTTPS 链接"
+        }
+        val githubMatch = GITHUB_BLOB_REGEX.matchEntire(withScheme)
+        return if (githubMatch != null) {
+            val owner = githubMatch.groupValues[1]
+            val repo = githubMatch.groupValues[2]
+            val rest = githubMatch.groupValues[3]
+            "https://raw.githubusercontent.com/$owner/$repo/$rest"
+        } else {
+            withScheme
+        }
+    }
+
+    private fun downloadRemoteFile(initialUrl: String): RemoteDownloadResult {
+        var currentUrl = initialUrl
+        for (hop in 0..MAX_REMOTE_REDIRECTS) {
+            urlValidator.validatePublicHttpsUrl(currentUrl)
+            val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                instanceFollowRedirects = false
+                connectTimeout = REMOTE_CONNECT_TIMEOUT_MS
+                readTimeout = REMOTE_READ_TIMEOUT_MS
+                requestMethod = "GET"
+                setRequestProperty("Accept", "text/html,application/zip,application/octet-stream,*/*")
+                setRequestProperty("User-Agent", "PocketBox-Android/1.0")
+            }
+            try {
+                val status = conn.responseCode
+                if (status in listOf(301, 302, 303, 307, 308)) {
+                    val loc = conn.getHeaderField("Location")
+                        ?: throw IllegalStateException("下载链接重定向缺少目标地址")
+                    if (hop == MAX_REMOTE_REDIRECTS) {
+                        throw IllegalStateException("重定向次数过多")
+                    }
+                    val resolved = URL(URL(currentUrl), loc).toString()
+                    urlValidator.validatePublicHttpsUrl(resolved)
+                    currentUrl = resolved
+                    continue
+                }
+                if (status !in 200..299) {
+                    throw IllegalStateException("远端服务器返回错误状态（HTTP $status）")
+                }
+
+                val contentType = conn.contentType.orEmpty().lowercase(Locale.ROOT)
+                val fileName = parseFilenameFromHeaderOrUrl(
+                    conn.getHeaderField("Content-Disposition"),
+                    currentUrl
+                )
+                val tempFile = File(urlImportsCacheDir, "dl_${UUID.randomUUID().toString().take(10)}.tmp")
+                var total = 0L
+                try {
+                    conn.inputStream.use { input ->
+                        FileOutputStream(tempFile).use { fos ->
+                            val buf = ByteArray(8192)
+                            while (true) {
+                                val n = input.read(buf)
+                                if (n <= 0) break
+                                total += n
+                                if (total > MAX_REMOTE_DOWNLOAD_BYTES) {
+                                    throw IllegalArgumentException("远端文件超过 30MB 安全限制")
+                                }
+                                fos.write(buf, 0, n)
+                            }
+                        }
+                    }
+                } catch (e: Exception) {
+                    tempFile.delete()
+                    throw e
+                }
+                if (total == 0L) {
+                    tempFile.delete()
+                    throw IllegalArgumentException("下载到的文件内容为空")
+                }
+                return RemoteDownloadResult(
+                    file = tempFile,
+                    fileName = fileName,
+                    contentType = contentType
+                )
+            } finally {
+                conn.disconnect()
+            }
+        }
+        throw IllegalStateException("下载未能完成")
+    }
+
+    private fun parseFilenameFromHeaderOrUrl(contentDisposition: String?, url: String): String {
+        if (!contentDisposition.isNullOrBlank()) {
+            val utf8Match = Regex("""filename\*\s*=\s*UTF-8''([^;\s]+)""", RegexOption.IGNORE_CASE)
+                .find(contentDisposition)
+            if (utf8Match != null) {
+                val decoded = runCatching { URLDecoder.decode(utf8Match.groupValues[1], "UTF-8") }.getOrNull()
+                if (!decoded.isNullOrBlank()) return decoded.substringAfterLast('/')
+            }
+            val plainMatch = Regex("""filename\s*=\s*"?([^";\r\n]+)"?""", RegexOption.IGNORE_CASE)
+                .find(contentDisposition)
+            if (plainMatch != null) {
+                val name = plainMatch.groupValues[1].trim()
+                if (name.isNotBlank()) return name.substringAfterLast('/')
+            }
+        }
+        val segment = Uri.parse(url).lastPathSegment?.substringAfterLast('/').orEmpty()
+        return segment.substringBefore('?').substringBefore('#').ifBlank { "tool.html" }
+    }
+
+    private fun hasZipMagicBytes(file: File): Boolean {
+        if (!file.exists() || file.length() < 4) return false
+        return runCatching {
+            FileInputStream(file).use { fis ->
+                val sig = ByteArray(4)
+                fis.read(sig) == 4 &&
+                    sig[0] == 0x50.toByte() &&
+                    sig[1] == 0x4B.toByte() &&
+                    (sig[2] == 0x03.toByte() || sig[2] == 0x05.toByte() || sig[2] == 0x07.toByte())
+            }
+        }.getOrDefault(false)
+    }
+
+    private fun isZipFile(file: File, fileName: String, contentType: String): Boolean {
+        if (hasZipMagicBytes(file)) return true
+        if (fileName.lowercase(Locale.ROOT).endsWith(".zip")) return true
+        return contentType.contains("zip")
+    }
+
     private fun peekZipMetadata(uri: Uri): Pair<String?, Boolean> {
         return runCatching {
-            var title: String? = null
-            var hasCdn = false
             context.contentResolver.openInputStream(uri)?.use { raw ->
-                ZipInputStream(BufferedInputStream(raw)).use { zis ->
-                    var count = 0
-                    var entry = zis.nextEntry
-                    while (entry != null && count < 80) {
-                        count++
-                        val lower = entry.name.lowercase(Locale.ROOT)
-                        if (!entry.isDirectory && !lower.startsWith("__macosx/") &&
-                            (lower.endsWith("index.html") || lower.endsWith(".html"))
-                        ) {
-                            val bytes = readStreamUpTo(zis, 128 * 1024)
-                            val text = bytes.toString(Charsets.UTF_8)
-                            title = extractHtmlTitle(text) ?: title
-                            if (EXTERNAL_CDN_REGEX.containsMatchIn(text)) hasCdn = true
-                            if (lower.endsWith("index.html")) break
-                        }
-                        zis.closeEntry()
-                        entry = zis.nextEntry
-                    }
-                }
-            }
-            title to hasCdn
+                peekZipMetadataFromStream(raw)
+            } ?: (null to false)
         }.getOrDefault(null to false)
+    }
+
+    private fun peekZipMetadataFromFile(file: File): Pair<String?, Boolean> {
+        return runCatching {
+            FileInputStream(file).use { raw ->
+                peekZipMetadataFromStream(raw)
+            }
+        }.getOrDefault(null to false)
+    }
+
+    private fun peekZipMetadataFromStream(raw: InputStream): Pair<String?, Boolean> {
+        var title: String? = null
+        var hasCdn = false
+        ZipInputStream(BufferedInputStream(raw)).use { zis ->
+            var count = 0
+            var entry = zis.nextEntry
+            while (entry != null && count < 80) {
+                count++
+                val lower = entry.name.lowercase(Locale.ROOT)
+                if (!entry.isDirectory && !lower.startsWith("__macosx/") &&
+                    (lower.endsWith("index.html") || lower.endsWith(".html"))
+                ) {
+                    val bytes = readStreamUpTo(zis, 128 * 1024)
+                    val text = bytes.toString(Charsets.UTF_8)
+                    title = extractHtmlTitle(text) ?: title
+                    if (EXTERNAL_CDN_REGEX.containsMatchIn(text)) hasCdn = true
+                    if (lower.endsWith("index.html")) break
+                }
+                zis.closeEntry()
+                entry = zis.nextEntry
+            }
+        }
+        return title to hasCdn
     }
 
     private fun readLimitedUtf8(uri: Uri, maxBytes: Int): String {

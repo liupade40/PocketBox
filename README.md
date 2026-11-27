@@ -9,14 +9,18 @@
 
 - **多种导入与原位更新**
   - 支持导入本地 `.html` / `.htm` 单文件与 `.zip` 多文件网页工具包（基于 Android 系统文件选择器 SAF，无需申请存储权限）。
-  - 支持从文件管理器、浏览器、聊天软件通过「打开方式 / 分享」直接导入文件或 HTML 文本。
-  - 支持直接粘贴代码创建小工具，并支持对已有工具进行**原位更新**（替换代码包的同时保留名称、标签、置顶状态与本地缓存数据）。
-- **独立沙盒与数据隔离**
+  - 支持**从 URL 链接下载导入**：粘贴公网 HTTPS 的 `.html` 或 `.zip` 直链（自动识别 GitHub 文件链接并转为 Raw 直链，也支持直接从其他应用分享链接导入），自动下载到本地沙盒离线运行，并记住来源地址。
+  - 支持从文件管理器、浏览器、聊天软件通过「打开方式 / 分享」直接导入文件、链接或 HTML 文本。
+  - 支持直接粘贴代码创建小工具，并支持对已有工具进行**原位更新**（支持一键从原 URL 链接拉取新版、重新选择本地文件或粘贴代码，替换包的同时保留名称、标签、置顶状态与本地缓存数据）。
+- **独立沙盒与现代前端 SPA 兼容（React / Vue / Angular）**
   - 为每个工具分配独立的虚拟 HTTPS 域（`https://t-<id>.tool.local/`），各自的 `localStorage` 与运行缓存完全隔离、互不干扰。
+  - 直接支持将 React / Vue / Angular / Vite 等框架打包的 `dist` 目录压缩为 `.zip` 导入：自动剥离外层目录，完整支持 ES Module（`type="module"`）、绝对根路径资源（`/assets/...`）、WebAssembly（`.wasm`）与常见字体/媒体资源。
+  - 内置 **SPA History 路由回退**：无论是 Hash 路由还是 HTML5 History 路由（如 React Router、Vue Router、Angular Router），在子路由下跳转或刷新都会自动回退到入口 `index.html`，不再出现 404 白屏。
   - 禁用 `file://` 与 `content://` 访问，内置路径越界与 Zip-Slip / Zip-Bomb 防护。
-- **离线优先与可选跨域代理**
+- **离线优先与完整原生跨域代理（CORS）**
   - 默认开启「纯离线模式」，自动拦截外部网络请求。
-  - 可针对单个工具按需开启联网加载外部资源，并支持独立的**跨域代理开关**（内置私有/内网地址 SSRF 防护），解决 HTML 工具调用公网 HTTPS API 时的 CORS 跨域问题。
+  - 可按单个工具关闭纯离线模式并开启**跨域代理开关**：原生层自动处理 `OPTIONS` 预检并代理公网 HTTPS 请求，同时兼容标准 `fetch()` 与 `XMLHttpRequest`（覆盖 Axios、Angular `HttpClient`、jQuery 等，支持 `GET / POST / PUT / PATCH / DELETE / HEAD` 及文本/JSON/二进制请求体）。
+  - 内置 SSRF 安全防护，自动拦截内网、本机与明文 HTTP 请求。
 - **原生离线语音合成支持（Web Speech TTS）**
   - 自动为 Android WebView 注入 `window.speechSynthesis` / `SpeechSynthesisUtterance` 兼容层，桥接系统原生离线 TTS 语音引擎，使单词记忆卡、语音播报类 HTML 工具可直接发声。
 - **沉浸式运行与悬浮调试台**

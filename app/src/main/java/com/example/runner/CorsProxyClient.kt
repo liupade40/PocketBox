@@ -16,7 +16,8 @@ data class CorsProxyResponse(
     val mimeType: String,
     val charset: String?,
     val headers: Map<String, String>,
-    val body: ByteArray
+    val body: ByteArray,
+    val finalUrl: String = ""
 )
 
 /**
@@ -161,7 +162,8 @@ class CorsProxyClient {
                     mimeType = mimeType,
                     charset = charset,
                     headers = safeHeaders,
-                    body = bodyBytes
+                    body = bodyBytes,
+                    finalUrl = currentUrl
                 )
             } finally {
                 connection.disconnect()

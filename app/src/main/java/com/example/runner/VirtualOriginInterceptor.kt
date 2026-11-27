@@ -40,7 +40,7 @@ class VirtualOriginInterceptor(
 
         // 2. Serve tool-local assets from the tool's dedicated virtual HTTPS origin
         if (scheme == "https" && host == tool.virtualHost.lowercase(Locale.ROOT)) {
-            return serveLocalAsset(uri)
+            return serveLocalAsset(request, uri)
         }
 
         // 3. Handle external network requests (e.g., CDN scripts/styles or public APIs)
@@ -157,7 +157,7 @@ class VirtualOriginInterceptor(
         }
     }
 
-    private fun serveLocalAsset(uri: Uri): WebResourceResponse {
+    private fun serveLocalAsset(request: WebResourceRequest, uri: Uri): WebResourceResponse {
         val rawPath = uri.encodedPath.orEmpty().trimStart('/')
         val decodedPath = runCatching {
             URLDecoder.decode(rawPath, "UTF-8")
@@ -172,6 +172,15 @@ class VirtualOriginInterceptor(
                 tool.id,
                 "${targetRelPath.trimEnd('/')}/index.html"
             )
+        }
+
+        // SPA History API fallback (React Router / Vue Router / Angular Router):
+        // For main-frame HTML navigation routes that don't match a physical file or static asset,
+        // fall back cleanly to the tool's entry HTML (typically index.html).
+        if ((resolvedFile == null || !resolvedFile.exists() || !resolvedFile.isFile) &&
+            shouldFallbackToSpaEntry(request, targetRelPath)
+        ) {
+            resolvedFile = packageManager.resolveSafeFile(tool.id, tool.entryFile)
         }
 
         if (resolvedFile == null || !resolvedFile.exists() || !resolvedFile.isFile) {
@@ -244,17 +253,39 @@ class VirtualOriginInterceptor(
         )
     }
 
+    private fun shouldFallbackToSpaEntry(request: WebResourceRequest, targetRelPath: String): Boolean {
+        val method = request.method?.uppercase(Locale.ROOT) ?: "GET"
+        if (method != "GET" && method != "HEAD") return false
+
+        val acceptHeader = request.requestHeaders
+            ?.entries
+            ?.firstOrNull { it.key.equals("Accept", ignoreCase = true) }
+            ?.value
+            .orEmpty()
+        val isHtmlNavigation = request.isForMainFrame || acceptHeader.contains("text/html", ignoreCase = true)
+        if (!isHtmlNavigation) return false
+
+        val lastSegment = targetRelPath.substringAfterLast('/')
+        val ext = lastSegment.substringAfterLast('.', "").lowercase(Locale.ROOT)
+        if (ext.isNotEmpty() && ext in STATIC_ASSET_EXTENSIONS) {
+            return false
+        }
+        return true
+    }
+
     private fun guessMimeType(file: File): String {
         return when (file.extension.lowercase(Locale.ROOT)) {
             "html", "htm" -> "text/html"
             "js", "mjs", "cjs" -> "application/javascript"
             "css" -> "text/css"
             "json", "map" -> "application/json"
+            "webmanifest" -> "application/manifest+json"
             "svg" -> "image/svg+xml"
             "png" -> "image/png"
             "jpg", "jpeg" -> "image/jpeg"
             "gif" -> "image/gif"
             "webp" -> "image/webp"
+            "avif" -> "image/avif"
             "ico" -> "image/x-icon"
             "woff" -> "font/woff"
             "woff2" -> "font/woff2"
@@ -275,7 +306,17 @@ class VirtualOriginInterceptor(
         return mime.startsWith("text/") ||
             mime == "application/javascript" ||
             mime == "application/json" ||
+            mime == "application/manifest+json" ||
             mime == "application/xml" ||
             mime == "image/svg+xml"
+    }
+
+    companion object {
+        private val STATIC_ASSET_EXTENSIONS = setOf(
+            "js", "mjs", "cjs", "css", "json", "map", "webmanifest",
+            "svg", "png", "jpg", "jpeg", "gif", "webp", "avif", "ico",
+            "woff", "woff2", "ttf", "otf", "eot", "wasm", "xml",
+            "mp3", "wav", "ogg", "m4a", "mp4", "webm", "txt", "md", "csv", "pdf", "zip"
+        )
     }
 }

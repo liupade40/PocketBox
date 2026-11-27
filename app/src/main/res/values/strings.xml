@@ -37,10 +37,13 @@
     <string name="sheet_add_title">添加 HTML 小工具</string>
     <string name="sheet_import_file_title">导入本地 .html 或 .zip 文件</string>
     <string name="sheet_import_file_desc">通过系统文件选择器安全导入，无需存储权限</string>
+    <string name="sheet_import_url_title">从 URL 链接下载导入</string>
+    <string name="sheet_import_url_desc">粘贴 .html 或 .zip 直链（支持 GitHub），本地离线运行并支持一键更新</string>
     <string name="sheet_create_code_title">新建或粘贴 HTML 代码</string>
     <string name="sheet_create_code_desc">从剪贴板一键生成，或从空白模板开始编写</string>
     <string name="sheet_share_tip_title">支持其他 App 直接导入</string>
-    <string name="sheet_share_tip_desc">在微信或文件管理器中点击 .html / .zip，选择“用微盒打开”或“分享到微盒”即可收纳</string>
+    <string name="sheet_share_tip_desc">在微信或文件管理器中点击 .html / .zip，或直接分享下载链接到微盒即可收纳</string>
+    <string name="action_update_from_url">从原链接拉取更新</string>
 
     <!-- Runner & Console -->
     <string name="runner_back">返回</string>

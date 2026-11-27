@@ -39,6 +39,7 @@ import com.example.ui.workbench.ConfirmActionDialog
 import com.example.ui.workbench.CreateBlankToolDialog
 import com.example.ui.workbench.EditToolMetaDialog
 import com.example.ui.workbench.ImportConfirmDialog
+import com.example.ui.workbench.ImportFromUrlDialog
 import com.example.ui.workbench.UpdateToolPackageDialog
 import com.example.ui.workbench.WorkbenchScreen
 import com.example.viewmodel.RunnerEditorEvent
@@ -56,6 +57,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var repository: ToolRepository
     private val incomingUriState = mutableStateOf<Uri?>(null)
     private val incomingRawHtmlState = mutableStateOf<String?>(null)
+    private val incomingUrlState = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -91,6 +93,13 @@ class MainActivity : ComponentActivity() {
                 if (!incomingHtml.isNullOrBlank()) {
                     workbenchVm.inspectIncomingRawHtml(incomingHtml)
                     incomingRawHtmlState.value = null
+                }
+            }
+            val incomingUrl = incomingUrlState.value
+            LaunchedEffect(incomingUrl) {
+                if (!incomingUrl.isNullOrBlank()) {
+                    workbenchVm.inspectIncomingUrl(incomingUrl)
+                    incomingUrlState.value = null
                 }
             }
 
@@ -129,9 +138,15 @@ class MainActivity : ComponentActivity() {
                 if (streamUri != null) {
                     incomingUriState.value = streamUri
                 } else {
-                    val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)
+                    val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()
                     if (!sharedText.isNullOrBlank()) {
-                        incomingRawHtmlState.value = sharedText
+                        val isSingleHttpsUrl = sharedText.startsWith("https://", ignoreCase = true) &&
+                            !sharedText.contains('\n') && !sharedText.contains(' ')
+                        if (isSingleHttpsUrl) {
+                            incomingUrlState.value = sharedText
+                        } else {
+                            incomingRawHtmlState.value = sharedText
+                        }
                     }
                 }
             }
@@ -172,6 +187,7 @@ private fun PocketBoxApp(
     val editorSnackbar = remember { SnackbarHostState() }
 
     var showAddSheet by remember { mutableStateOf(false) }
+    var showImportUrlDialog by remember { mutableStateOf(false) }
     var showCreateDialog by remember { mutableStateOf(false) }
     var editingMetaTool by remember { mutableStateOf<HtmlToolEntity?>(null) }
     var updatingTool by remember { mutableStateOf<HtmlToolEntity?>(null) }
@@ -346,6 +362,10 @@ private fun PocketBoxApp(
                 },
                 onExport = runnerEditorVm::exportCurrentTool,
                 onUpdatePackage = { updateRunnerToolLauncher.launch(htmlAndZipMimeTypes) },
+                onUpdateFromSourceUrl = {
+                    val url = runnerState.tool?.sourceUrl.orEmpty()
+                    runnerEditorVm.updateCurrentToolFromUrl(url)
+                },
                 onToggleImmersive = runnerEditorVm::toggleImmersive,
                 onToggleOfflineOnly = runnerEditorVm::toggleOfflineOnly,
                 onToggleCorsProxy = runnerEditorVm::toggleCorsProxy,
@@ -398,7 +418,17 @@ private fun PocketBoxApp(
             onPickFileClick = {
                 openDocumentLauncher.launch(htmlAndZipMimeTypes)
             },
+            onImportUrlClick = { showImportUrlDialog = true },
             onCreateCodeClick = { showCreateDialog = true }
+        )
+    }
+
+    if (showImportUrlDialog) {
+        ImportFromUrlDialog(
+            onDismiss = { showImportUrlDialog = false },
+            onFetchUrl = { url ->
+                workbenchVm.inspectIncomingUrl(url)
+            }
         )
     }
 
@@ -408,6 +438,9 @@ private fun PocketBoxApp(
             onDismiss = { updatingTool = null },
             onPickFileUpdate = {
                 workbenchVm.requestUpdateToolFromFile(tool)
+            },
+            onUrlUpdate = { url, openRunnerAfter ->
+                workbenchVm.updateToolFromUrl(tool, url, openRunnerAfter)
             },
             onPasteHtmlUpdate = { htmlContent, openRunnerAfter ->
                 workbenchVm.updateToolFromPastedHtml(tool, htmlContent, openRunnerAfter)
@@ -457,7 +490,7 @@ private fun PocketBoxApp(
         EditToolMetaDialog(
             tool = tool,
             onDismiss = { editingMetaTool = null },
-            onSave = { title, desc, cat, tags, accent, icon, offline, corsProxy ->
+            onSave = { title, desc, cat, tags, accent, icon, offline, corsProxy, sourceUrl ->
                 editingMetaTool = null
                 workbenchVm.updateToolMeta(
                     tool = tool,
@@ -468,7 +501,8 @@ private fun PocketBoxApp(
                     accentColorIndex = accent,
                     iconKey = icon,
                     offlineOnly = offline,
-                    allowCorsProxy = corsProxy
+                    allowCorsProxy = corsProxy,
+                    sourceUrl = sourceUrl
                 )
             }
         )
